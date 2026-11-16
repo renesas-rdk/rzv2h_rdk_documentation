@@ -27,7 +27,7 @@ Software Supported
 
 -  RZ/V Multi-OS Package version 4.2
 
--  RZ/V FSP version 4.2
+-  RZ/V FSP version 4.2 (user can port the Multi-OS packages to the higher FSP versions)
 
 -  Micro XRCE-DDS Agent version 3.0.1
 
@@ -191,6 +191,12 @@ For more details, refer to the `RZ/V2H Quick Start Guide: Section 4.4 CM33/CR8 S
       metal: info:      metal_uio_dev_open: No IRQ for device 10480000.mbox-uio.
       [694] Successfully probed IPI device
       ...
+
+   .. note::
+
+      The source code of ``rpmsg_sample_client`` is located in the `RZ Multi-OS Package <https://www.renesas.com/en/software-tool/rz-multi-os-package>`_.
+
+      Please download the package and refer to the source code under ``meta-rz-features_multi-os_v*/meta-rz-features/meta-rz-multi-os/meta-rzv/meta-rzv2h/recipes-example/rpmsg-sample`` for more details.
 
 #. Based on the firmware you have flashed, select the corresponding option below and press **Enter** when prompted.
 
