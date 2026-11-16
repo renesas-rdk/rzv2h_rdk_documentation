@@ -90,7 +90,7 @@ Requirements
      - 3.12 (system Python of Ubuntu 24.04)
    * - Packages
      - None (standard library only)
-     - ``mera``, ``mera2_runtime``, and ``tvm`` wheels, ``opencv-python==4.10.0.84``
+     - ``mera``, ``mera2_runtime``, and ``tvm`` wheels, ``python3-opencv`` 4.6.0 (preinstalled on the RZ/V2H RDK Ubuntu image)
    * - Tools
      - ``ssh``, ``rsync``
      - SSH server, ``rsync``, ``python3-venv``
@@ -120,7 +120,8 @@ On Ubuntu 24.04, the system Python is protected from direct ``pip`` installation
       mkdir -p ~/drpai_ws
       cd ~/drpai_ws
       python3 --version
-      python3 -m venv .venv
+      python3 -c "import cv2; print(cv2.__version__)"
+      python3 -m venv --system-site-packages .venv
       source .venv/bin/activate
 
 3. Download the MERA and TVM wheels from DRP-AI TVM ``v2.8.0-hotfix2``.
@@ -136,11 +137,11 @@ On Ubuntu 24.04, the system Python is protected from direct ``pip`` installation
         curl -fL -o "$whl" "$BASE/$whl"
       done
 
-4. Install the wheels and OpenCV into the virtual environment.
+4. Install the wheels into the virtual environment.
 
    .. code-block:: bash
 
-      pip install ./*.whl opencv-python==4.10.0.84
+      pip install ./*.whl
 
 Record the absolute path of the virtual environment, for example ``/home/ubuntu/drpai_ws/.venv``. You set it as ``board.venv`` in the settings file.
 
