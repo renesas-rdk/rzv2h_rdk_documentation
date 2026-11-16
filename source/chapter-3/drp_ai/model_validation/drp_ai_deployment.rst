@@ -92,7 +92,7 @@ Requirements
      - None (standard library only)
      - ``mera``, ``mera2_runtime``, and ``tvm`` wheels, ``python3-opencv`` 4.6.0 (preinstalled on the RZ/V2H RDK Ubuntu image)
    * - Tools
-     - ``ssh``, ``rsync``
+     - ``ssh``, ``rsync``, ``sshpass`` (for login to board with password)
      - SSH server, ``rsync``, ``python3-venv``
 
 The ``mera``, ``mera2_runtime``, and ``tvm`` wheels are provided in the ``how-to/python`` directory of `DRP-AI TVM v2.8.0-hotfix2 <https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/v2.8.0-hotfix2/how-to/python>`_.
@@ -178,14 +178,33 @@ Set Up the Development Machine
 
       ssh ubuntu@<board_ip>
 
-3. To validate your own models, copy the compiled model folders to the development machine, for example the folders that the compilation tutorials generate in the ``$TVM_ROOT/data`` directory. To run only the example model, skip this step.
+3. Set up the login credentials for the tool. The tool runs ``ssh`` and ``rsync`` several times for each run, so it cannot prompt you for a password. Use one of the following methods:
+
+   - Password login: the ``settings.json`` file in the repository reads the board password from the ``BOARD_PASSWORD`` environment variable. Install ``sshpass`` and export the variable in the terminal that runs the tool.
+
+     .. code-block:: bash
+
+        sudo apt install -y sshpass
+        export BOARD_PASSWORD='<board_password>'
+
+   - Key-based login: copy your public key to the board, and then remove ``password_env`` from ``settings.json``.
+
+     .. code-block:: bash
+
+        ssh-copy-id ubuntu@<board_ip>
+
+   .. note::
+
+      ``password_env`` holds the name of the environment variable, not the password. Do not put the ``export`` command only in ``~/.bashrc``. On Ubuntu, ``~/.bashrc`` exits early in a non-interactive shell, so scripts and IDE tasks that start the tool do not receive the variable.
+
+4. To validate your own models, copy the compiled model folders to the development machine, for example the folders that the compilation tutorials generate in the ``$TVM_ROOT/data`` directory. To run only the example model, skip this step.
 
 Run the Example Model
 """""""""""""""""""""
 
 The repository includes a compiled MediaPipe Hand Landmark model in ``examples/mediapipe_hand_landmark/``. The ``settings.json`` file in the repository root runs this model against the ``mediapipe_hand_keypoints`` ground-truth dataset. Run the example model to check the tool on your board before you add your own models.
 
-1. Open ``settings.json`` and set ``board.host`` to the IP address of your board. If your board uses a different SSH login user or workspace path, also change ``board.user``, ``board.workspace``, and ``board.venv``.
+1. Open ``settings.json`` and set ``board.host`` to the IP address of your board. If your board uses a different SSH login user or workspace path, also change ``board.user``, ``board.workspace``, and ``board.venv``. For password login, make sure that ``BOARD_PASSWORD`` is exported in the current terminal, as described in `Set Up the Development Machine`_.
 
 2. Run the tool from the repository root.
 
@@ -208,6 +227,7 @@ The ``settings.json`` file in the repository root describes the board and the mo
      "board": {
        "host": "<board_ip>",
        "user": "ubuntu",
+       "password_env": "BOARD_PASSWORD",
        "workspace": "/home/ubuntu/drpai_ws",
        "venv": "/home/ubuntu/drpai_ws/.venv"
      },
@@ -271,7 +291,7 @@ Relative paths on the development machine are resolved from the directory of the
      - Path of the SSH private key.
    * - ``password_env``
      - No
-     - **Name** of the environment variable that holds the SSH password. Requires ``sshpass`` on the development machine.
+     - Name of the environment variable that holds the SSH password, for example ``BOARD_PASSWORD``. The settings file never contains the password. Requires ``sshpass`` on the development machine.
 
 **runs**
 
@@ -395,6 +415,10 @@ Troubleshooting
      - Set ``board.venv`` to the absolute path of the virtual environment.
    * - Exit code ``2``: connection refused or permission denied
      - Check ``host``, ``user``, and the credentials. Confirm that ``ssh <user>@<host>`` works manually, and that ``workspace`` is writable.
+   * - Exit code ``2``: ``workspace does not exist``
+     - Create the workspace and the virtual environment on the board, as described in `Set Up the RZ/V2H RDK`_.
+   * - Exit code ``2``: ``environment variable 'BOARD_PASSWORD' (board.password_env) is not set``
+     - Run ``export BOARD_PASSWORD='<board_password>'`` in the terminal that runs the tool.
    * - Exit code ``2``: ``sshpass: command not found``
      - Install ``sshpass`` with ``sudo apt install sshpass``, or use ``ssh_key`` instead of ``password_env``.
    * - Exit code ``3``: the worker exits during model load
