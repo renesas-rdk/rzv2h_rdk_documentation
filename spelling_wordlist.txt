@@ -145,6 +145,7 @@ preprocess
 preprocessed
 preprocessing
 preprocessor
+px
 pyrDown
 pyrUp
 QoS
@@ -202,9 +203,11 @@ teleoperation
 Teleoperation
 Tera
 tf
+th
 toolchain
 toolchains
 TP
+traceback
 ttySC
 txt
 ubuntu
