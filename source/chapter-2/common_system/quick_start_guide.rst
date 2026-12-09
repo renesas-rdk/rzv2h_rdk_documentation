@@ -3,7 +3,8 @@
 Overview
 ^^^^^^^^
 
-The `rz-utils <https://github.com/renesas-rdk/rz-utils/tree/ubuntu/rz-v2h-rdk>`_ build scripts (``local-build-scripts/``) build the following components from source for the RZ/V2H RDK ver1 (16 GB) and ver101 (8 GB):
+`rdk-utils <https://github.com/renesas-rdk/rdk-utils>`_ builds the Linux kernel, the kernel modules, and the IPL for the RZ/V2H RDK ver1 (16 GB) and ver101 (8 GB) from source with one script, ``build.sh``.
+The same script checks the build and installs it on a running board over SSH.
 
 .. list-table::
    :header-rows: 1
@@ -12,118 +13,208 @@ The `rz-utils <https://github.com/renesas-rdk/rz-utils/tree/ubuntu/rz-v2h-rdk>`_
    * - Component
      - Content
    * - Linux kernel
-     - Linux kernel 6.18.20: ``Image``, DTBs, DT overlays (DTBOs), and in-tree modules from `linux-rz <https://github.com/renesas-rdk/linux-rz/tree/ubuntu/rz-v2h-rdk>`_ (branch ``ubuntu/rz-v2h-rdk``).
+     - Linux kernel ``6.18.20-rzv2h-rdk``: ``Image``, device trees (DTBs), device tree overlays (DTBOs), and in-tree modules from `linux-rz <https://github.com/renesas-rdk/linux-rz>`_.
+       Optionally, the PREEMPT_RT kernel ``6.18.20-rzv2h-rdk-rt``.
    * - Out-of-tree modules
-     - ``mmngr``, ``mmngrbuf``, ``vspm``, ``vspm_if``, ``mali_kbase``, ``uvcs_drv``.
+     - ``mmngr``, ``mmngrbuf``, ``vspm``, ``vspm_if``, ``mali_kbase`` (Mali-G31 GPU driver), and ``uvcs_drv`` (video codec driver).
    * - IPL
-     - BL2 and FIP (BL31 + U-Boot) for each board and RZ/V2H Multi-OS mode.
+     - BL2 and FIP (TF-A BL31 and U-Boot) for each board version and RZ/V2H Multi-OS mode.
 
-All scripts are driven by ``main_build.sh`` and configured by ``config.ini``.
+The typical flow is as follows:
+
+.. code-block:: bash
+
+   ./build.sh doctor rzv2h-rdk                                    # check and install the host tools
+   ./build.sh rzv2h-rdk                                           # build the kernel and modules
+   ./build.sh rzv2h-rdk verify                                    # check the build on the host PC
+   ./build.sh rzv2h-rdk install <user>@<board-ip> --reboot        # install it on the board
+
+Both board versions use the same kernel and modules. Only the IPL and the device tree that U-Boot loads differ.
+
+.. seealso::
+
+   The rdk-utils repository documents every command and option:
+
+   - `README <https://github.com/renesas-rdk/rdk-utils/blob/main/README.md>`_: Step-by-step tasks.
+   - `Command reference <https://github.com/renesas-rdk/rdk-utils/blob/main/docs/commands.md>`_: Every target, option, and environment variable.
+   - `RZ/V2H RDK board page <https://github.com/renesas-rdk/rdk-utils/blob/main/docs/boards/rzv2h-rdk.md>`_: What is specific to the RZ/V2H RDK.
+   - `Build a kernel module of your own <https://github.com/renesas-rdk/rdk-utils/blob/main/docs/own-module.md>`_.
+   - `Troubleshooting <https://github.com/renesas-rdk/rdk-utils/blob/main/docs/troubleshooting.md>`_.
 
 Prerequisites
 ^^^^^^^^^^^^^
 
-- Ubuntu 24.04 host, or a Docker container based on Ubuntu 24.04.
-- SSH and ``rsync`` on both the build host and the target board.
+- An Ubuntu 24.04 host PC, or a Docker container based on Ubuntu 24.04.
+- About 10 GB of free disk space.
+  The first build downloads several GB of sources.
+- To install the build: the board runs Linux, you can log in with ``ssh <user>@<board-ip>``, and the user can run ``sudo``.
 
-Install the host packages:
+#. Clone rdk-utils:
 
-.. code-block:: bash
+   .. code-block:: bash
 
-   sudo apt update
-   sudo apt install \
-       build-essential \
-       gcc-aarch64-linux-gnu \
-       bc \
-       bison \
-       flex \
-       libssl-dev \
-       libncurses-dev \
-       device-tree-compiler \
-       libgnutls28-dev \
-       git \
-       rsync
+      git clone https://github.com/renesas-rdk/rdk-utils.git
+      cd rdk-utils
 
-Clone ``rz-utils``:
+   The kernel, TF-A, U-Boot, and out-of-tree module sources are fetched automatically on the first build, into ``workspace/rzv2h-rdk/``.
+   To put them on another disk, set ``WORKSPACE_ROOT``, for example, ``WORKSPACE_ROOT=/data/ws ./build.sh rzv2h-rdk``.
 
-.. code-block:: bash
+#. Check the host PC.
+   ``doctor`` lists the missing tools, and then asks before it installs them with ``apt``:
 
-   mkdir -p ~/rzv2h_workspace && cd ~/rzv2h_workspace
-   git clone -b ubuntu/rz-v2h-rdk --single-branch --depth 1 https://github.com/renesas-rdk/rz-utils.git
+   .. code-block:: bash
 
-The kernel, TF-A/U-Boot, and out-of-tree module sources are cloned automatically on the first build.
+      ./build.sh doctor rzv2h-rdk
 
-.. important::
-
-   ``mali_kbase`` and ``uvcs_drv`` require proprietary tarballs that are not in the repository. Download them from the **RZ/V2H AI SDK v8.00** and copy them to ``rz-utils/vendor/``:
+#. Download the vendor tarballs.
+   ``mali_kbase`` and ``uvcs_drv`` are built from proprietary tarballs that are not in the repository.
+   Download them from the **RZ/V2H AI SDK v8.00** and copy them to ``boards/rzv2h-rdk/vendor/``:
 
    - ``mali-g31_km_v1.3.0.tar.gz``
    - ``uvcs_kernel_package_v4.3.4.0.tar.bz2``
 
-   See ``rz-utils/vendor/README.md`` for the SDK paths and SHA-256 checksums.
+   See `boards/rzv2h-rdk/vendor/README.md <https://github.com/renesas-rdk/rdk-utils/blob/main/boards/rzv2h-rdk/vendor/README.md>`_ for the paths in the SDK and the SHA-256 checksums.
 
-Configuration
-^^^^^^^^^^^^^
+   .. note::
 
-Edit ``rz-utils/local-build-scripts/config.ini`` before the first build. Every setting can also be overridden from the environment. Relative paths are resolved against the directory the script is run from.
+      Without the tarballs, the build skips these two modules and ends with an ``Important: ...`` line that names them.
+      ``install`` then keeps the ``mali_kbase.ko`` and ``uvcs_drv.ko`` files that the board already has, if they fit the new kernel.
+
+Build the Kernel and Modules
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+#. Build the kernel, the out-of-tree modules, and the deploy tree:
+
+   .. code-block:: bash
+
+      ./build.sh rzv2h-rdk
+
+   The build prints ``==> rzv2h-rdk: <target> all`` at the start of each step.
+   A line ``Important: ...`` at the end names something that you must do on the board.
+
+#. Check the result on the host PC.
+   No board is needed:
+
+   .. code-block:: bash
+
+      ./build.sh rzv2h-rdk verify
+
+   ``verify`` ends with ``0 failed``:
+
+   .. code-block:: text
+
+      Result
+        <n> passed, 0 failed
+
+The output is in ``workspace/rzv2h-rdk/deploy/``, in the layout of the board root filesystem:
 
 .. list-table::
    :header-rows: 1
-   :widths: 30 70
+   :widths: 50 50
 
-   * - Setting
-     - Description
-   * - ``WORKDIR``
-     - Base directory for all sources and outputs. Default: ``/workspace/workspace``.
-   * - ``KERNEL_DIR``
-     - Kernel source tree. Cloned from ``KERNEL_REPO``/``KERNEL_BRANCH`` if missing; never pulled or reset afterwards. Default: ``$WORKDIR/linux-rz``.
-   * - ``KERNEL_SRCREV``
-     - Optional. Pins the kernel to a commit (checked out with ``-f``; local changes are lost).
-   * - ``KERNEL_VARIANT``
-     - Optional. Merges ``kernel-config/<name>.config`` on top of ``renesas_defconfig``, for example ``preempt-rt``.
-   * - ``KERNEL_MODULES_OUTPUT_DIR``
-     - Install directory for in-tree and out-of-tree modules. Default: ``$WORKDIR/kernel-modules``.
-   * - ``IPL_BOARDS``
-     - ``ver1`` and/or ``ver101``. Default: ``ver101``.
-   * - ``IPL_FEATURES``
-     - Optional. Multi-OS options; overrides ``ipl_build/machine-features.conf``.
-   * - ``DEPLOY_DIR``
-     - Output of the ``deploy`` target. Default: ``$WORKDIR/deploy``.
-   * - ``GIT_SHALLOW``
-     - ``1`` (default): shallow clones. ``0``: full history.
+   * - Path in ``workspace/rzv2h-rdk/deploy/``
+     - Content
+   * - ``boot/Image``
+     - Kernel image
+   * - ``boot/dtb/renesas/rzv2h-rdk-{ver1,ver101}.dtb``
+     - Base device trees
+   * - ``boot/dtb/renesas/overlays/rzv2h-rdk-*.dtbo``
+     - Device tree overlays
+   * - ``usr/lib/modules/<release>/``
+     - In-tree modules and out-of-tree modules (``extra/``)
+   * - ``deploy-info.txt``
+     - Build information: board, variant, release, kernel source, and the modules that the build left out
 
-Example:
+``./build.sh rzv2h-rdk`` does not build the IPL, because the board boots a new kernel with its current IPL.
+To build the IPL, see :ref:`build_ipl`.
 
-.. code-block:: ini
+.. tip::
 
-   WORKDIR=/home/<user>/rzv2h_workspace/work
+   Run ``./build.sh`` without arguments to open a menu that guides you through the same tasks.
+   Each menu entry shows the matching ``./build.sh`` command and asks before it runs.
+
+Install the Build on the Board
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+``install`` copies the deploy tree to the running board over SSH.
+It writes ``/boot/Image``, the device trees, the overlays, and ``/usr/lib/modules/<release>/``.
+It never writes the IPL or ``/boot/uEnv.txt``.
+
+.. warning::
+
+   ``install`` overwrites the kernel, the device trees, and the module tree on the board, and ``--reboot`` restarts it.
+   If the new kernel does not boot, ``--restore`` cannot reach the board.
+   Read `Recovering an Unbootable Board`_ first.
+
+#. Try the login and ``sudo``.
+   This step copies nothing:
+
+   .. code-block:: bash
+
+      SSHPASS=<password> ./build.sh rzv2h-rdk install <user>@<board-ip> --check
+
+#. Install and reboot:
+
+   .. code-block:: bash
+
+      SSHPASS=<password> ./build.sh rzv2h-rdk install <user>@<board-ip> --reboot
+
+   Leave out ``SSHPASS`` if you log in with an SSH key and have passwordless ``sudo``.
+
+``install`` runs ``verify`` first, and copies nothing if it fails.
+Before it changes the board, it saves every file that it replaces in ``workspace/rzv2h-rdk/backup/<time>/`` on the host PC.
+After the reboot, every check line starts with ``ok``:
+
+.. code-block:: text
+
+   board back after ~20s
+     ok    running 6.18.20-rzv2h-rdk
+     ok    it is the installed build (...)
+
+If the kernel of the board is a Debian package, ``install`` puts the package on hold with ``apt-mark hold``, so that ``apt upgrade`` does not replace your kernel.
+
+To undo the install, restore the newest backup and reboot:
+
+.. code-block:: bash
+
+   SSHPASS=<password> ./build.sh rzv2h-rdk install <user>@<board-ip> --restore --reboot
+
+To restore an older backup, name it with ``--restore <time>``.
+
+.. note::
+
+   U-Boot loads ``/boot/Image`` from partition 2 of the microSD card.
+   If the root filesystem is on another device, for example, an NVMe SSD, ``install`` writes to that device, and the check after the reboot prints ``FAIL  the board runs another build``.
 
 Build Commands
 ^^^^^^^^^^^^^^
 
-.. code-block:: bash
-
-   cd ~/rzv2h_workspace/rz-utils/local-build-scripts
-   ./main_build.sh all
-
-``all`` runs ``kernel all``, ``kernel-modules install``, ``ipl all``, and ``deploy`` in sequence. Run ``./main_build.sh`` without arguments for the full help.
+Run ``./build.sh help rzv2h-rdk`` for the full help.
 
 .. list-table::
    :header-rows: 1
-   :widths: 40 60
+   :widths: 45 55
 
    * - Command
      - Description
-   * - ``./main_build.sh kernel <sub_command>``
-     - ``defconfig`` | ``menuconfig`` | ``image`` | ``dtbs`` | ``modules`` | ``modules-install`` | ``all`` | ``reset-src`` | ``clean`` | ``distclean``
-   * - ``./main_build.sh kernel-modules <sub_command> [<module>]``
-     - ``fetch`` | ``reset-src`` | ``all`` | ``install`` | ``clean``. Without ``<module>``, builds all modules in dependency order. Requires the kernel to be built first.
-   * - ``./main_build.sh ipl [<sub_command>]``
-     - ``all`` (default) | ``keep`` | ``force`` | ``clean``
-   * - ``./main_build.sh deploy``
-     - Collects the build output into the board root filesystem layout.
-   * - ``./main_build.sh clean-all``
-     - ``kernel distclean``, ``kernel-modules clean``, and ``ipl clean``.
+   * - ``./build.sh rzv2h-rdk``
+     - Same as ``./build.sh rzv2h-rdk all``: runs ``doctor``, ``kernel``, ``modules``, and ``deploy``.
+   * - ``./build.sh rzv2h-rdk kernel [<sub_command>]``
+     - ``all`` (default) | ``menuconfig`` | ``defconfig`` | ``clean`` | ``reset-src``
+   * - ``./build.sh rzv2h-rdk modules [<sub_command>] [<module>]``
+     - ``all`` (default) | ``clean`` | ``reset-src``. Without ``<module>``, handles all modules in build order. Build the kernel first.
+   * - ``./build.sh rzv2h-rdk ipl [<sub_command>]``
+     - ``all`` (default) | ``force`` | ``clean``. See :ref:`build_ipl`.
+   * - ``./build.sh rzv2h-rdk deploy``
+     - Collects the build output in ``workspace/rzv2h-rdk/deploy/``.
+   * - ``./build.sh rzv2h-rdk verify``
+     - Checks the deploy tree on the host PC.
+   * - ``./build.sh rzv2h-rdk install <user>@<board-ip> [options]``
+     - Installs the deploy tree on the board. Options: ``--reboot``, ``--check``, ``--restore [<time>]``, ``--wait <seconds>``, ``--password <pw>``.
+   * - ``./build.sh rzv2h-rdk clean``
+     - Removes the build output. Keeps the sources and the kernel ``.config``.
+
+Global options: ``--variant <name>`` selects the kernel variant, and ``-j <n>`` sets the number of parallel make jobs.
 
 .. _build_kernel:
 
@@ -133,26 +224,39 @@ Custom Linux Kernel and Device Tree
 Kernel Source and Configuration
 """""""""""""""""""""""""""""""
 
-Edit the sources in ``$KERNEL_DIR``, then build:
+The kernel source is in ``workspace/rzv2h-rdk/linux/``.
+Edit the source there, and then build, check, and install again:
 
 .. code-block:: bash
 
-   ./main_build.sh kernel all                    # Image, DTBs/DTBOs, modules, modules-install
-   ./main_build.sh kernel-modules install        # rebuild out-of-tree modules against the new kernel
+   ./build.sh rzv2h-rdk
+   ./build.sh rzv2h-rdk verify
+   SSHPASS=<password> ./build.sh rzv2h-rdk install <user>@<board-ip> --reboot
 
-To change the configuration:
+The build uses your changes and prints a line ``Modified source: ...``.
+A second build rebuilds only what changed.
+To discard your changes and go back to the pinned source, run ``./build.sh rzv2h-rdk kernel reset-src``.
 
-- **Persistent:** edit ``$KERNEL_DIR/arch/arm64/configs/renesas_defconfig``, then run ``./main_build.sh kernel defconfig``.
-- **Temporary:** run ``./main_build.sh kernel menuconfig``. Changes are kept until the next ``kernel defconfig``.
+To change the kernel configuration:
 
-Build targets run ``defconfig`` automatically only if ``.config`` is missing, or if ``renesas_defconfig``, ``KERNEL_VARIANT``, or its fragment has changed since the last ``defconfig``.
+- **With menuconfig:** run ``./build.sh rzv2h-rdk kernel menuconfig``, and then ``./build.sh rzv2h-rdk``.
+  Later builds keep your ``.config``, and print ``Keeping the customized .config``.
+  ``./build.sh rzv2h-rdk kernel defconfig`` discards it and goes back to the default configuration.
+- **In the defconfig file:** edit ``workspace/rzv2h-rdk/linux/arch/arm64/configs/renesas_defconfig``, and then run ``./build.sh rzv2h-rdk kernel``.
+  This keeps the change in a file that you can commit and share.
+  If you have used ``menuconfig`` before, run ``./build.sh rzv2h-rdk kernel defconfig`` first, because a customized ``.config`` takes precedence over the defconfig file.
 
-To build the PREEMPT_RT kernel:
+To build the PREEMPT_RT kernel, add ``--variant preempt-rt``.
+``verify`` and ``install`` take the variant from the deploy tree:
 
 .. code-block:: bash
 
-   KERNEL_VARIANT=preempt-rt ./main_build.sh kernel all
-   KERNEL_VARIANT=preempt-rt ./main_build.sh kernel-modules install
+   ./build.sh rzv2h-rdk --variant preempt-rt
+   ./build.sh rzv2h-rdk verify
+   SSHPASS=<password> ./build.sh rzv2h-rdk install <user>@<board-ip> --reboot
+
+The PREEMPT_RT kernel has its own release, ``6.18.20-rzv2h-rdk-rt``, so its module tree sits next to the standard one on the board.
+``/boot/Image`` is one file, so the board boots the variant that you installed last.
 
 .. tip::
 
@@ -172,58 +276,93 @@ Device Tree
    :widths: 30 70
 
    * - File
-     - Location in ``$KERNEL_DIR``
+     - Location in ``workspace/rzv2h-rdk/linux/``
    * - Base DTS
      - ``arch/arm64/boot/dts/renesas/rzv2h-rdk-ver1.dts``, ``rzv2h-rdk-ver101.dts``
    * - Overlays
      - ``arch/arm64/boot/dts/renesas/overlays/rzv2h-rdk-*.dts``
 
-After editing, rebuild the device trees only:
+After editing, build, check, and install again as described in `Kernel Source and Configuration`_.
+The build rebuilds only the changed device trees.
 
-.. code-block:: bash
-
-   ./main_build.sh kernel dtbs
-
-Overlays are enabled at boot through ``/boot/uEnv.txt``. See :ref:`device_tree_overlay`.
+Overlays are enabled at boot through ``/boot/uEnv.txt``, which ``install`` never writes.
+To set it up once on a board, copy the template `boards/rzv2h-rdk/boot/uEnv.txt <https://github.com/renesas-rdk/rdk-utils/blob/main/boards/rzv2h-rdk/boot/uEnv.txt>`_ to ``/boot/uEnv.txt``, and set ``enable_overlay_<name>=1`` for each overlay.
+See :ref:`device_tree_overlay`.
 
 .. _build_ipl:
 
 IPL (BL2 and FIP)
 ^^^^^^^^^^^^^^^^^
 
-The release package provides the IPL in the default remoteproc mode, inside the microSD card image and as xSPI files. Build it from source to use another Multi-OS mode or to modify TF-A/U-Boot.
+The release package provides the IPL in the default remoteproc mode, inside the microSD card image and as xSPI files.
+Build it from source to use another Multi-OS mode or to modify TF-A or U-Boot.
 
-.. code-block:: bash
+.. warning::
 
-   ./main_build.sh ipl                                                # IPL_BOARDS, default options
-   IPL_BOARDS="ver1 ver101" ./main_build.sh ipl                       # both boards
-   IPL_FEATURES="RZ_CM33_FIRMWARE_LOAD RZ_CA55_CPU_CLOCKUP" ./main_build.sh ipl
+   A wrong or interrupted IPL write leaves the board unable to boot.
+   ``build.sh`` only builds the IPL; you write it yourself.
+   A new kernel does not need a new IPL, so write the IPL only when you need to.
 
-The default mode is **remoteproc** (``RZ_SRAM_REGION_ACCESS RZ_REMOTEPROC``). Supported modes:
+Two options select the IPL.
+Set them in the environment, or under **Settings** in the menu:
 
 .. list-table::
    :header-rows: 1
-   :widths: 35 40 25
+   :widths: 20 20 60
 
-   * - Mode
-     - ``IPL_FEATURES``
+   * - Variable
+     - Default
+     - Choices
+   * - ``IPL_BOARDS``
+     - ``ver101``
+     - ``ver101``, ``ver1``, or ``"ver1 ver101"``
+   * - ``IPL_MODE``
+     - ``remoteproc``
+     - ``remoteproc``, ``ca55-1.8ghz``, or ``cm33-coldboot``
+
+``IPL_MODE`` sets which core starts the CM33 and CR8 cores, and the CA55 clock:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 20 40 15 25
+
+   * - ``IPL_MODE``
+     - Mode
      - Boot device
-   * - Remoteproc (default)
-     - ``RZ_SRAM_REGION_ACCESS RZ_REMOTEPROC``
+     - ``enable_overlay_remoteproc=1`` in ``/boot/uEnv.txt``
+   * - ``remoteproc`` (default)
+     - Linux starts the CM33 and CR8 cores with remoteproc, or U-Boot starts them.
      - xSPI or SD
-   * - CM33/CR8 started from U-Boot
-     - ``RZ_SRAM_REGION_ACCESS``
-     - xSPI or SD
-   * - CA55 cold boot, CA55 at 1.8 GHz
-     - ``RZ_CM33_FIRMWARE_LOAD RZ_CA55_CPU_CLOCKUP``
-     - xSPI
-   * - CM33 cold boot
-     - ``RZ_CM33_COLDBOOT``
-     - xSPI
+     - Keep it.
+   * - ``ca55-1.8ghz``
+     - BL2 loads the CM33 firmware, and the CA55 runs at 1.8 GHz.
+     - xSPI only
+     - Remove it, or comment it out with ``#``.
+   * - ``cm33-coldboot``
+     - The CM33 boots first and starts the CA55.
+     - xSPI only
+     - Remove it, or comment it out with ``#``.
 
-TF-A/U-Boot sources are patched in ``$WORKDIR/ipl-work``. By default, ``ipl`` stops if these trees have local changes. Use ``ipl keep`` to build them as they are, or ``ipl force`` to discard the changes and re-apply the patches.
+Build the IPL:
 
-Output in ``$WORKDIR/ipl-out/rzv2h-rdk-<ver>/``:
+.. code-block:: bash
+
+   ./build.sh rzv2h-rdk ipl                                  # ver101, remoteproc mode
+   IPL_BOARDS="ver1 ver101" ./build.sh rzv2h-rdk ipl         # both board versions
+   IPL_MODE=ca55-1.8ghz ./build.sh rzv2h-rdk ipl             # another mode
+
+Build the kernel with the same ``IPL_MODE``.
+In the ``ca55-1.8ghz`` mode, the ``kernel`` target applies the CA55 1.8 GHz OPP patch to the kernel tree, and in the other modes it takes the patch out again:
+
+.. code-block:: bash
+
+   IPL_MODE=ca55-1.8ghz ./build.sh rzv2h-rdk
+
+The TF-A and U-Boot sources are in ``workspace/rzv2h-rdk/ipl-work/``.
+``ipl`` builds a source tree with local changes as it is, and prints ``Modified source: ...``.
+``ipl force`` discards the local changes and patches the sources again.
+
+The output is in ``workspace/rzv2h-rdk/ipl-out/rzv2h-rdk-<ver>/``:
 
 .. list-table::
    :header-rows: 1
@@ -231,107 +370,101 @@ Output in ``$WORKDIR/ipl-out/rzv2h-rdk-<ver>/``:
 
    * - File
      - Use
-   * - ``bl2_bp_spi-rzv2h-rdk-<ver>.srec``
+   * - ``bl2_bp_spi-rzv2h-rdk-<ver>.srec`` / ``.bin``
      - BL2 for xSPI boot
-   * - ``bl2_bp_esd-rzv2h-rdk-<ver>.bin``
-     - BL2 for SD boot (not built with ``RZ_CM33_COLDBOOT`` or ``RZ_CM33_FIRMWARE_LOAD``)
+   * - ``bl2_bp_esd-rzv2h-rdk-<ver>.srec`` / ``.bin``
+     - BL2 for SD boot (not built in the ``ca55-1.8ghz`` and ``cm33-coldboot`` modes)
    * - ``fip-rzv2h-rdk-<ver>.srec`` / ``.bin``
-     - FIP (BL31 + U-Boot)
+     - FIP (BL31 and U-Boot)
    * - ``Flash_Writer_SCIF_RZV2H_DEV_INTERNAL_MEMORY.mot``
      - Flash Writer for SCIF download mode
    * - ``ipl-info.md``
-     - Options used and flash addresses of this build
+     - Options and flash addresses of this build
 
 .. warning::
 
-   - Flash the IPL that matches the board. A ver101 IPL on a ver1 board (or vice versa) programs the wrong DDR configuration.
-   - Set ``enable_overlay_remoteproc=1`` in ``/boot/uEnv.txt`` **only** in remoteproc mode. Leave it unset in all other modes.
-   - ``RZ_CA55_CPU_CLOCKUP`` requires the kernel patch ``ipl_build/kernel/0001-arm64-dts-renesas-r9a09g057-CA55-OPPs-for-1.8GHz-PLL.patch``. Apply it to ``$KERNEL_DIR`` with ``git am`` and rebuild the device trees.
+   Flash the IPL that matches the board.
+   A ver101 IPL on a ver1 board, or a ver1 IPL on a ver101 board, programs the wrong DDR configuration.
 
-**Flash to xSPI:** follow :ref:`Quick Setup Guide - Option 2: xSPI Boot Mode <quick_setup_rdk_guide>`. The addresses in that guide apply to the remoteproc and CM33/CR8-from-U-Boot modes. For other modes, use the addresses in ``ipl-info.md``.
+**Flash to xSPI:** follow :ref:`Quick Setup Guide - Option 2: xSPI Boot Mode <quick_setup_rdk_guide>` to start the Flash Writer, and then write each file with ``XLS2``.
+The addresses depend on the mode (``Program Top Address`` / ``Qspi Save Address``, in hexadecimal):
 
-**Flash to microSD card** (remoteproc and CM33/CR8-from-U-Boot modes only). Run on the build host, with the card unmounted:
+.. list-table::
+   :header-rows: 1
+   :widths: 31 23 23 23
+
+   * - Mode
+     - ``bl2_bp_spi-rzv2h-rdk-<ver>.srec``
+     - ``fip-rzv2h-rdk-<ver>.srec``
+     - CM33 firmware
+   * - ``remoteproc``
+     - ``8101E00`` / ``0``
+     - ``0`` / ``60000``
+     - None
+   * - ``ca55-1.8ghz``
+     - ``8101E00`` / ``0``
+     - ``0`` / ``60000``
+     - ``0`` / ``202000``
+   * - ``cm33-coldboot``
+     - ``8101E00`` / ``100000``
+     - ``0`` / ``280000``
+     - Built and written with the CM33 FSP project
+
+``ipl-info.md`` lists the addresses of each build.
+In the ``ca55-1.8ghz`` mode, write the IPL before you boot the kernel of that build.
+
+**Flash to microSD card** (``remoteproc`` mode only).
+Run on the host PC, with the card unmounted:
 
 .. code-block:: bash
 
-   cd $WORKDIR/ipl-out/rzv2h-rdk-<ver>
+   cd workspace/rzv2h-rdk/ipl-out/rzv2h-rdk-<ver>
    sudo dd if=bl2_bp_esd-rzv2h-rdk-<ver>.bin of=/dev/sdX bs=512 skip=1 seek=1 conv=notrunc
    sudo dd if=fip-rzv2h-rdk-<ver>.bin of=/dev/sdX bs=512 seek=768 conv=notrunc
    sync
 
-``skip=1 seek=1`` keeps sector 0 (partition table) intact.
+``skip=1 seek=1`` keeps sector 0 (the partition table) intact.
 
-Deploy to the Target Board
-^^^^^^^^^^^^^^^^^^^^^^^^^^
+After you write the IPL, set or remove ``enable_overlay_remoteproc=1`` in ``/boot/uEnv.txt``, as the ``IPL_MODE`` table above shows.
 
-``deploy`` collects the build output into the board root filesystem layout:
+Recovering an Unbootable Board
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-.. code-block:: bash
+**The board boots, but misbehaves after install:** restore the backup with ``install --restore --reboot``, as described in `Install the Build on the Board`_.
 
-   ./main_build.sh deploy                                  # $DEPLOY_DIR/rzv2h-rdk/
-   KERNEL_VARIANT=preempt-rt ./main_build.sh deploy        # $DEPLOY_DIR/rzv2h-rdk-rt/
+**The board does not boot after install:** ``--restore`` needs SSH, so restore the files from a PC:
 
-.. list-table::
-   :header-rows: 1
-   :widths: 50 50
+#. Power off the board, remove the microSD card, and insert it into a Linux PC.
 
-   * - Path in ``$DEPLOY_DIR/rzv2h-rdk[-rt]/``
-     - Content
-   * - ``boot/Image``
-     - Kernel image
-   * - ``boot/dtb/renesas/rzv2h-rdk-{ver1,ver101}.dtb``
-     - Base device trees
-   * - ``boot/dtb/renesas/overlays/rzv2h-rdk-*.dtbo``
-     - Device tree overlays
-   * - ``boot/uEnv.txt``
-     - U-Boot environment (copy of ``ipl_build/uEnv.txt``)
-   * - ``boot/{bl2_bp_esd,fip}-rzv2h-rdk-<ver>.bin``
-     - IPL binaries, for flashing only
-   * - ``usr/lib/modules/<release>/``
-     - In-tree modules and out-of-tree modules (``extra/``), debug info stripped
-   * - ``deploy-info.txt``
-     - Build information (flavor, release, sources, date)
-
-``deploy`` checks that the kernel ``.config``, ``Image``, and the vermagic of every module match the selected flavor (RT or non-RT), so RT and non-RT outputs are never mixed. Components that are not built are skipped with a message. The output directory is recreated on every run.
-
-.. important::
-
-   - Back up ``/boot`` and ``/usr/lib/modules`` on the board before deploying.
-   - ``/boot/uEnv.txt`` is overwritten. Merge your local settings (enabled overlays, ``rootdev``) back afterwards.
-
-Run on the **target board** to pull the output from the build host, then reboot:
-
-.. code-block:: bash
-
-   sudo rsync -av --exclude deploy-info.txt \
-       <build-user>@<build-host>:<DEPLOY_DIR>/rzv2h-rdk/ /
-   sudo reboot
-
-After reboot, check the running kernel with ``uname -a``.
-
-Recovering an Unbootable microSD Card
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-If the board no longer boots, restore the files from a PC:
-
-1. Power off the board, remove the microSD card, and insert it into a Linux PC.
-
-2. Mount the root filesystem partition (replace ``/dev/sdX2`` with the actual device):
+#. Mount the root filesystem partition (replace ``/dev/sdX2`` with the actual device):
 
    .. code-block:: bash
 
       sudo mkdir -p /mnt/rootfs
       sudo mount /dev/sdX2 /mnt/rootfs
 
-3. Restore the backed-up files, or copy them from the original RZ/V2H RDK image:
+#. Extract the backup of the install, which is on the host PC in ``workspace/rzv2h-rdk/backup/<time>/``.
+   ``files.tar.gz`` holds the replaced files with paths relative to ``/``, and ``new-files.txt`` lists the files that the install added:
+
+   .. code-block:: bash
+
+      sudo tar xzpf workspace/rzv2h-rdk/backup/<time>/files.tar.gz -C /mnt/rootfs --keep-directory-symlink
+
+   Alternatively, copy the files from the original RZ/V2H RDK image:
 
    - ``/mnt/rootfs/boot/Image``
-   - ``/mnt/rootfs/boot/uEnv.txt``
    - ``/mnt/rootfs/boot/dtb/renesas/``
    - ``/mnt/rootfs/usr/lib/modules/<release>/``
 
-4. Unmount the partition, then reinsert the card into the board:
+#. Check ``/mnt/rootfs/boot/uEnv.txt`` against the template.
+   ``install`` does not change it, but a wrong ``uEnv.txt`` also stops the boot.
+
+#. Unmount the partition, and then reinsert the card into the board:
 
    .. code-block:: bash
 
       sudo umount /mnt/rootfs
+
+**The board does not start after an IPL write:** the Flash Writer runs from internal RAM and is loaded over the serial port, so a bad IPL does not stop it.
+Put the board in SCIF download mode, and write an IPL that is known to work for your board version.
+In the ``remoteproc`` mode, a microSD card with the IPL in its raw area is a second way to boot.
