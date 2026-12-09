@@ -227,7 +227,7 @@ Source the workspace, then bring the stack up in this order, each part in its ow
 
    This starts the RealSense camera, the YOLOX detector with a confidence threshold of 0.7 and an
    IoU threshold of 0.45, the Foxglove bridge, the overlay nodes, and the H.264 streaming node.
-   The launch sets ``TVM_NUM_THREADS=3`` for DRP-AI inference and accepts the following arguments:
+   The launch accepts the following arguments:
 
    .. list-table::
       :header-rows: 1

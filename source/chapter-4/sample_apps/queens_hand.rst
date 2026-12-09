@@ -525,7 +525,7 @@ stack up in this order, each in its own terminal.
 
    This starts the RealSense camera, the chess-piece detector with ``convert_to_fen: true``, a
    confidence threshold of 0.7 and an IoU threshold of 0.45, the board renderer, the Foxglove
-   bridge, and the overlay nodes. The launch sets ``TVM_NUM_THREADS=3`` for DRP-AI inference.
+   bridge, and the overlay nodes.
 
    The detector reads the square centers from ``/tmp/board_square_points.yaml``, produced by
    :ref:`the camera-to-board calibration <queens_hand_camera_calibration>`. Until a valid

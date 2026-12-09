@@ -36,8 +36,7 @@ share the in-process DRP-AI scheduler rather than contending as separate process
    * - ``rzv_soft_objects_detection::YoloXObjectDetection``
      - Classifies the object in the second camera's frame.
 
-The launch files set ``TVM_NUM_THREADS=2`` for DRP-AI inference. Because the hand-landmark
-pipeline is the latency-sensitive half, the soft-object branch is throttled before it reaches the
+Because the hand-landmark pipeline is the latency-sensitive half, the soft-object branch is throttled before it reaches the
 models: ``soft_objects_camera_ai_fps`` defaults to ``2.0`` in the perception-only demo and
 ``soft_objects_camera_throttle_fps`` to ``10.0`` in the integrated demo.
 
