@@ -31,6 +31,11 @@ The typical flow is as follows:
 
 Both board versions use the same kernel and modules. Only the IPL and the device tree that U-Boot loads differ.
 
+You can use ``build.sh`` in two ways, with the same result:
+
+- **GUI mode:** run ``./build.sh`` without arguments to open an interactive menu. Recommended if you are new to rdk-utils. See `Interactive Menu (GUI Mode)`_.
+- **Command line:** run ``./build.sh rzv2h-rdk <target>``, as in the rest of this page. Use it in scripts and CI.
+
 .. seealso::
 
    The rdk-utils repository documents every command and option:
@@ -79,6 +84,89 @@ Prerequisites
 
       Without the tarballs, the build skips these two modules and ends with an ``Important: ...`` line that names them.
       ``install`` then keeps the ``mali_kbase.ko`` and ``uvcs_drv.ko`` files that the board already has, if they fit the new kernel.
+
+.. _rdk_utils_menu:
+
+Interactive Menu (GUI Mode)
+^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+Run ``build.sh`` without arguments in a terminal to open the menu:
+
+.. code-block:: bash
+
+   ./build.sh
+
+The menu is a full-screen dialog in the terminal, so it also works over SSH.
+It supports the keyboard and the mouse.
+It needs the ``dialog`` package, and offers to install it if it is missing.
+On the first start, select the board **rzv2h-rdk**.
+
+.. code-block:: text
+
+   ┌──────────────────────── rdk-utils: rzv2h-rdk ─────────────────────────┐
+   │ Board:        RZ/V2H Robotic Development Kit (RDK), ver1 and ver101   │
+   │               (rzv2h-rdk)                                             │
+   │ Kernel type:  standard                                                │
+   │ IPL_BOARDS:   ver101                                                  │
+   │ IPL_MODE:     remoteproc                                              │
+   │ Built:        6.18.20-rzv2h-rdk                                       │
+   │ Output:       workspace/rzv2h-rdk/deploy                              │
+   │ ┌───────────────────────────────────────────────────────────────────┐ │
+   │ │R  Run again                     all, starts at once               │ │
+   │ │1  Build everything              start here                        │ │
+   │ │2  Put the build on a board      over the network                  │ │
+   │ │3  Check the build               without a board                   │ │
+   │ │4  Rebuild one part only         kernel, modules, ...              │ │
+   │ │5  Change kernel options         menuconfig                        │ │
+   │ │6  Delete the build output       sources are kept                  │ │
+   │ │-  --------------------------------------------------------------- │ │
+   │ │S  Settings                      board, kernel type, options       │ │
+   │ │T  Check this PC                 install missing tools             │ │
+   │ └───────────────────────────────────────────────────────────────────┘ │
+   ├───────────────────────────────────────────────────────────────────────┤
+   │                     <Select>            < Exit >                      │
+   └───────────────────────────────────────────────────────────────────────┘
+
+The lines above the list show the board, the kernel type, the IPL options, and what is built.
+Each menu entry runs a ``build.sh`` command:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
+
+   * - Menu entry
+     - What it does
+   * - **1 Build everything**
+     - Builds the kernel and the modules, and collects them in the deploy tree (``./build.sh rzv2h-rdk``).
+   * - **2 Put the build on a board**
+     - Asks for ``<user>@<board-ip>`` and the password, checks the login and ``sudo``, and then installs the build (``./build.sh rzv2h-rdk install``).
+   * - **3 Check the build**
+     - Checks the deploy tree without a board (``./build.sh rzv2h-rdk verify``).
+   * - **4 Rebuild one part only**
+     - Rebuilds one target, for example, ``kernel``, ``modules``, or ``ipl``.
+   * - **5 Change kernel options**
+     - Opens ``menuconfig``, and then offers to build with the new options.
+   * - **6 Delete the build output**
+     - Removes the build output and keeps the sources (``./build.sh rzv2h-rdk clean``).
+   * - **S Settings**
+     - Selects the board, the kernel type (standard or PREEMPT_RT), ``IPL_BOARDS``, and ``IPL_MODE``.
+   * - **T Check this PC**
+     - Lists the missing host tools, and asks before it installs them (``./build.sh doctor rzv2h-rdk``).
+   * - **R Run again**
+     - Repeats the last command. It asks first when the command discards something, and asks for the board again for an install.
+
+- Before it runs, each entry explains what it does, shows the matching ``./build.sh`` command, and asks for confirmation.
+- During a build, the menu shows each step with its state and duration, and the last line of the log.
+  Press **Esc** or click to cancel.
+  The full logs are in ``workspace/rzv2h-rdk/logs/``.
+- The menu remembers the board, the kernel type, the options, and the board address for the next start.
+  It saves the password only if you allow it.
+
+``./build.sh --menu`` opens the menu even with arguments, and ``--no-menu`` never opens it.
+Without a terminal, for example, in scripts and CI, ``build.sh`` never opens the menu or prompts.
+
+The rest of this page uses the command line.
+Each step has a matching menu entry.
 
 Build the Kernel and Modules
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -130,8 +218,8 @@ To build the IPL, see :ref:`build_ipl`.
 
 .. tip::
 
-   Run ``./build.sh`` without arguments to open a menu that guides you through the same tasks.
-   Each menu entry shows the matching ``./build.sh`` command and asks before it runs.
+   In the menu, select **1 Build everything**, and then **3 Check the build**.
+   See `Interactive Menu (GUI Mode)`_.
 
 Install the Build on the Board
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
