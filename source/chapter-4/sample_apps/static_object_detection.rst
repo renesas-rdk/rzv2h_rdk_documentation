@@ -110,9 +110,6 @@ Start the Application
       # Hand detection on static image using YOLOX
       ros2 launch rzv_object_detection static_hand_detection_yolox.launch.py
 
-      # Hand detection on static image using Gold-YOLO
-      ros2 launch rzv_object_detection static_hand_detection_gold_yolo.launch.py
-
 #. For visualization using Foxglove Studio, refer to the :ref:`Foxglove Visualization <foxglove_visualization>` section for setup instructions.
 
    The input layout file for Foxglove Studio is located at

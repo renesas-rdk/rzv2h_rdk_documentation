@@ -160,7 +160,7 @@ The following table lists the launch arguments accepted by the demo launch files
      - Camera device node used for hand tracking.
      - ``/dev/video0``
    * - ``landmark_model_type``
-     - Hand landmark model to use. Other values are ``rtmpose_hand`` and ``hrnetv2_hand_landmark``.
+     - Hand landmark model to use. The other value is ``hrnetv2_hand_landmark``.
      - ``mediapipe_hand_landmark``
    * - ``serial_port``
      - Serial port of the physical Inspire RH56 or RH56E2 hand.

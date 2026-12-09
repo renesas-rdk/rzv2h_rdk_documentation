@@ -22,7 +22,6 @@ The RZ/V Pose Estimation package provides the following features:
 
   #. MediaPipe Hand Landmark model
   #. HRNetV2 Hand Landmark model
-  #. RTMPose Hand model
 
 - Supports EMA-based landmark smoothing.
 - Integrates with Foxglove Studio for visualization.
