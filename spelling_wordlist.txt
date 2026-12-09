@@ -118,6 +118,7 @@ msgs
 mujoco
 Mujoco
 namespace
+nano
 Nano
 natively
 netplan
@@ -145,7 +146,9 @@ preprocessor
 pyrDown
 pyrUp
 QoS
+quantizer
 Quantizer
+quantizes
 quaternion
 Ralink
 RCPU
@@ -188,6 +191,7 @@ srec
 Stockfish
 Styhead
 subcommands
+subdirectory
 subtrees
 sudo
 symlinked
