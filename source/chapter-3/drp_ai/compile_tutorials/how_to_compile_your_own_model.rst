@@ -3,103 +3,52 @@
 How to Compile Your Own Model
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-This section describes how to compile your own AI model for the RZ/V2H RDK platform by using the DRP-AI TVM extension package.
+This page explains how to compile your own ONNX model for a camera application.
+It uses YOLOX object detection as the example, and starts from the ResNet18 flow of :ref:`how_to_compile_sample_model`.
 
-.. seealso::
+The compilation uses the same sample script, `compile_onnx_model_quant.py <https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/Release-2026-11-30/tutorials/compile_onnx_model_quant.py>`_.
+What changes from model to model are the settings that describe the data:
 
-   Detailed steps are available here: `Compile with Sample Scripts (RZ/V2H, RZ/V2N) <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/tutorials/tutorial_RZV2H.md>`_.
+- The **model input**: shape, color order, and normalization.
+  You set them with command options.
+- The **application input**: the size and format of the camera image that the application gives to the DRP-AI pre-processing.
+  You set it in the script.
 
-   For information about MERA, see `MERA™ (Model Efficiency Runtime Accelerator) <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/docs/About_mera.md>`_.
-
-Compile Your Own Model for RZ/V2H
-"""""""""""""""""""""""""""""""""
-
-You can compile your model by using `the sample script compile_onnx_model_quant.py <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/tutorials/compile_onnx_model_quant.py>`_.
-
-However, because the camera input size, camera data format, and AI model input shape differ by application and model, you must update the script parameters and command options to match your use case.
-
-ResNet18 is used in the :ref:`How to Compile Sample Model <how_to_compile_sample_model>` tutorial. This page explains how to adapt that flow from ResNet18 to YOLOX as an example.
-
-This section also provides general guidance that you can apply to your own model.
+The DRP-AI pre-processing converts the application input into the model input, as the following figure shows for ResNet and YOLOX:
 
 .. figure:: ../../../images/HowToCompileYourOwnModel.png
    :width: 500px
-   :alt: Overview of compiling your own model
+   :alt: Pre-processing input and output of the sample model and of YOLOX
 
-   Overview of compiling your own model
+   Pre-processing input and output of the sample model and of YOLOX
 
-Tutorial
-""""""""
+The steps are:
 
-.. raw:: html
+#. Confirm the model input and the application input.
+#. Set the normalization and the calibration images.
+#. Set the pre-processing input in the script.
+#. Compile the model.
 
-   <div class="ratio ratio-16x9">
-     <iframe src="https://players.brightcove.net/5260471205001/default_default/index.html?videoId=6361753833112"
-     allowfullscreen
-     webkitallowfullscreen
-     mozallowfullscreen
-     width="100%"
-     height="500px"
-     ></iframe>
-   </div>
+Before you start, complete :ref:`byom_ruhmi_setup`, and :ref:`load the RUHMI environment <ruhmi_load_env>` in the Docker container.
+Run all commands on this page in the ``$REPO_ROOT/tutorials`` directory:
 
-.. warning::
+.. code-block:: bash
 
-   The AI application shown in the video cannot run on the RZ/V2H RDK platform because the RZ/V2H RDK uses the Ubuntu 24.04 LTS operating system, which is not compatible with the Yocto image used in the tutorial.
+   cd $REPO_ROOT/tutorials/
 
-   Detailed steps for running the RZ/V2H AI application on the RZ/V2H RDK platform are provided in the :ref:`Renesas AI Applications <renesas_ai_application>` section.
+Copy your model into this directory.
+Your ROS 2 workspace on the host PC (default: ``$HOME/ros2_ws``) is mounted at ``/home/ubuntu/ros2_ws`` in the Docker container, so you can put the model there on the host PC.
+This example uses the YOLOX model that comes with the DRP-AI Translator, ``$TRANSLATOR/../onnx_models/YoloX-S_VOC_sparse70.onnx``.
 
-Workflow
-""""""""
+.. seealso::
 
-This section first provides an overview of the process.
+   - `Compile with Sample Scripts <https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/Release-2026-11-30/tutorials/README.md>`_: The model compilation guide of RUHMI MPU DRP-AI3, including tips for INT8 quantization.
+   - `DRP-AI Pre-processing Runtime <https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/Release-2026-11-30/docs/PreRuntime.md>`_: All the pre-processing settings and operators.
 
-From this point on, follow the steps in this chapter.
+Step 1: Confirm the Model Input and the Application Input
+"""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 
-In this chapter, YOLOX is used as an example.
-
-.. figure:: ../../../images/compile_flow.png
-   :width: 100%
-   :alt: Compile workflow
-   :align: center
-
-   Compile workflow
-
-Set Up the Environment
-""""""""""""""""""""""
-
-Refer to `Installing DRP-AI TVM1 with Docker (MERA2) <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/setup/README.md#installing-drp-ai-tvm1-with-docker-mera2>`_ to set up the environment before you begin this workflow.
-
-.. note::
-
-   There is no need to use Ubuntu 22.04 for the installation, as the DRP-AI TVM extension package can be installed on any Linux distribution that supports Docker.
-
-   We recommend using an Ubuntu 24.04 machine for the DRP-AI TVM extension package, as it provides a consistent and isolated environment for ROS 2 Jazzy development.
-
-From this point on, perform all work inside the Docker container.
-
-Move to the working directory, ``$TVM_ROOT/tutorials/``.
-
-.. code-block:: console
-
-   root@docker_hostname:# cd $TVM_ROOT/tutorials/
-
-Next, copy the model that you want to compile into your working directory.
-
-The ``docker cp`` command is useful for copying files into the Docker container.
-
-If you pruned the YOLOX model by using the DRP-AI Extension Pack on `this page <https://renesas-rz.github.io/rzv_drp-ai_tvm/pruning.html>`_, you can use the pruned model.
-
-If you did not prune the model, you can use the prepared model: ``$TVM_ROOT/how-to/sample_app_v2h/app_yolox_cam/yolox-S_VOC.onnx``.
-
-Confirm the Model Information
-"""""""""""""""""""""""""""""
-
-First, determine the input format of the model and the application.
-
-`Netron <https://netron.app/>`_ is useful for checking model input information such as the input shape.
-
-Also check the application input format in the application source code.
+Open the model in `Netron <https://netron.app/>`_ to check the shape of its input:
 
 .. figure:: ../../../images/netron.png
    :alt: Netron model input information
@@ -108,151 +57,103 @@ Also check the application input format in the application source code.
 
    Netron model input information
 
-In the YOLOX example, confirm the following parameters:
+Check the application input in the application source code, for example, the camera resolution and pixel format.
 
-- Model input shape: ``[1, 3, 640, 640]``
-- Application input shape: ``[1920, 1920, 2]``
-- Application input format: ``YUYV_422``
+For YOLOX:
 
-Modify the Sample Script
-""""""""""""""""""""""""
+.. list-table::
+   :header-rows: 1
+   :widths: 35 65
 
-Next, modify the preprocessing statements in the sample script so that they match your model.
+   * - Item
+     - YOLOX example
+   * - Model input
+     - ``[1, 3, 640, 640]``, RGB, pixel values from 0 to 255
+   * - Camera image
+     - 1920 x 1080, ``YUYV_422``
+   * - Pre-processing input
+     - ``[1, 1920, 1920, 2]`` (``YUYV_422``, 2 bytes per pixel).
+       This is the maximum input size of the DRP-AI pre-processing.
+       The application sets the actual camera size (``pre_in_shape_w`` and ``pre_in_shape_h``) at run time, so the same model files work with any camera up to 1920 x 1920.
 
-This step is required because, when you run inference with your own model, the input image must be preprocessed to match the model input.
+Step 2: Set the Normalization and the Calibration Images
+""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 
-The sample script already includes preprocessing, but you must update it according to the model information confirmed in the previous section.
+The DRP-AI Quantizer quantizes the model to INT8 by using calibration data.
+The sample script creates the calibration data from the images in the ``--images`` directory as follows:
 
-Calibration
-~~~~~~~~~~~
+#. Resize each image to the model input size given by the ``-s`` option.
+#. Convert the pixel values to the range from 0 to 1, and then normalize them with ``(value - mean) / std``.
 
-In `compile_onnx_model_quant.py line 101 <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/tutorials/compile_onnx_model_quant.py#L101>`_, the following process is used for calibration data.
+The ``mean`` and ``std`` values are set by the ``--norm_mean`` and ``--norm_std`` options.
+They default to the ImageNet values (``[0.485,0.456,0.406]`` and ``[0.229,0.224,0.225]``), which ResNet uses.
+The same values are also used for the normalization in the DRP-AI pre-processing, so you do not need to edit the script for normalization.
 
-See `Tips for INT8 Quantization <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/tutorials/tutorial_RZV2H.md#tips-for-int8-quantization>`_ for more information about calibration.
+YOLOX expects pixel values from 0 to 255 without normalization.
+To get this input, use ``mean = 0`` and ``std = 1/255``:
 
-Change the code as follows to use YOLOX in this example.
+.. code-block:: bash
 
-.. code-block:: diff
+   --norm_mean [0,0,0] \
+   --norm_std [0.00392156862745098,0.00392156862745098,0.00392156862745098]
 
-   def pre_process_imagenet_pytorch(img, mean=[0.485, 0.456, 0.406], stdev=[0.229, 0.224, 0.225], dims=None, need_transpose=False):
+See `Tips for INT8 Quantization <https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/Release-2026-11-30/tutorials/README.md#tips-for-int8-quantization>`_ for more information about calibration.
 
-       img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
-       img = Image.fromarray(img)
-   -   img = F.resize(img, 256, Image.BILINEAR)
-   +   img = F.resize(img, 640, Image.BILINEAR)
-   -   img = F.center_crop(img, 224)
-   +   img = F.center_crop(img, 640)
-   -   img = F.to_tensor(img)
-   +   img = F.pil_to_tensor(img)
-   -   std = stdev
-   -   img = F.normalize(img, mean, std, inplace=False)
-       if not need_transpose:
-           img = img.permute(1, 2, 0) # NHWC
-       img = np.asarray(img, dtype='float32')
-       return img
+**Choose the calibration images**
 
-For example, you can modify the script as follows.
+Use a subset of the training images, not the whole dataset.
+The guide above recommends 100 to 500 images in total, with 20 to 50 representative images for each class.
+For a detection dataset, select images until each class appears in enough of them.
+One image often contains several classes, so the subset can be smaller than the number of classes multiplied by 20.
+For a dataset without classes, such as a pose estimation dataset, select 100 to 500 images at random.
 
-.. code-block:: console
+**Color order of the model**
 
-   root@docker_hostname:# sed -i -e 's/256/640/g' compile_onnx_model_quant.py
-   root@docker_hostname:# sed -i -e 's/ 224/ 640/g' compile_onnx_model_quant.py
-   root@docker_hostname:# sed -i -e 's/to_tensor/pil_to_tensor/g' compile_onnx_model_quant.py
-   root@docker_hostname:# sed -i -e '/std = stdev/d' compile_onnx_model_quant.py
-   root@docker_hostname:# sed -i -e '/F.normalize/d' compile_onnx_model_quant.py
+The sample script converts the calibration images to RGB, and the DRP-AI pre-processing outputs RGB (``config.format_out = drpai_param.FORMAT.RGB``).
+If the model was trained with BGR images, as some YOLOX models are, remove the ``cv2.cvtColor(img, cv2.COLOR_BGR2RGB)`` calls in the script and set ``config.format_out = drpai_param.FORMAT.BGR``.
+Otherwise, the accuracy of the model drops.
 
-.. note::
+**Memory used by the calibration**
 
-   These commands remove normalization and change the preprocessing size from 224 to 640.
-   Review the script manually after using ``sed`` to make sure that only the intended lines were changed.
+The default calibration method (``MinMax``) needs a few GB of memory.
+To limit it further, pass the ``max_intermediate_outputs`` option to the DRP-AI Quantizer, for example:
 
-Pre-runtime
-~~~~~~~~~~~
+.. code-block:: bash
 
-Pre-runtime is a runtime that executes preprocessing on DRP-AI before the AI model runs.
+   -p "--opts max_intermediate_outputs 10"
 
-For clarity, describe the workflow as consisting of two preprocessing stages.
+The ``Entropy`` and ``Percentile`` methods (``-p "--calibrate_method Entropy"``) keep the outputs of all layers for all calibration images in memory.
+Their memory grows with the number of images and the size of the model, and no option limits it.
+For a large model, use these methods with fewer images, or use ``MinMax``.
 
-#. **Software-side preprocessing**
+Step 3: Set the Pre-processing Input in the Script
+""""""""""""""""""""""""""""""""""""""""""""""""""
 
-   The application first receives the input image from the source, such as a USB camera, MIPI camera, video stream, or image buffer.
+The DRP-AI pre-processing runtime (also called Pre-runtime) runs on the DRP-AI before the model.
+It converts the image from the application into the model input, for example, YUYV 1920 x 1080 into RGB 640 x 640 for YOLOX.
+The application can still do its own processing in software before this step, for example, capture the camera image or crop it.
 
-   At this stage, the application may perform software-side handling before passing the data to DRP-AI Pre-runtime. For example:
+The sample script compiles the pre-processing in the section that starts with the ``# 4. Compile pre-processing using DRP-AI Pre-processing Runtime`` comment.
+It has two groups of settings:
 
-   - Acquire the image from the camera
-   - Arrange the input buffer
-   - Handle source-specific input format differences
-   - Perform optional cropping or other basic preprocessing in software
+.. list-table::
+   :header-rows: 1
+   :widths: 30 35 35
 
-#. **DRP-AI Pre-runtime preprocessing (hardware-side preprocessing)**
+   * - Settings
+     - Must match
+     - Set by
+   * - ``# 4.1.1`` input: ``config.shape_in``, ``config.format_in``, ``config.order_in``, ``config.type_in``
+     - The image that the application gives to the DRP-AI
+     - Editing the script
+   * - ``# 4.1.2`` output: ``config.shape_out``, ``config.format_out``, ``config.order_out``, ``config.type_out``
+     - The model input
+     - The ``-s`` option (shape); RGB, CHW, and FP32 in the script
 
-   The image is then passed to DRP-AI Pre-runtime.
-
-   Pre-runtime performs the preprocessing defined in the script, such as:
-
-   - Resize
-   - Color conversion
-   - Normalization
-   - Layout conversion
-
-.. note::
-
-   The input to Pre-runtime must match the actual application input format.
-
-   The output from Pre-runtime must match the model input format.
-
-For example, if the camera outputs ``YUYV_422`` data at ``1920 x 1080``, the following input settings must match that camera output:
-
-- ``config.shape_in``
-- ``config.format_in``
-- ``config.order_in``
-- ``config.type_in``
-
-If the model is YOLOX and expects input such as ``640 x 640 x 3`` in ``RGB``, the following output settings must match the model input:
-
-- ``config.shape_out``
-- ``config.format_out``
-- ``config.order_out``
-- ``config.type_out``
-
-You can think of Pre-runtime as a conversion stage between the application input and the model input.
-
-.. code-block:: console
-
-   Input image
-   -> optional software-side preprocessing in the application
-   -> DRP-AI Pre-runtime preprocessing
-   -> model input tensor
-   -> inference
-
-In other words, there can be two preprocessing steps:
-
-#. The application may first perform preprocessing in software.
-#. DRP-AI Pre-runtime then converts that data into the exact format required by the model.
-
-For YOLOX, a simple explanation is as follows:
-
-- The camera may output ``1920 x 1080`` in ``YUYV_422``
-- The model may require ``640 x 640 x 3`` in ``RGB``
-- Pre-runtime converts the camera input into the model input format
-
-In `compile_onnx_model_quant.py line 273 <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/tutorials/compile_onnx_model_quant.py#L273>`_, the preprocessing runtime is compiled by using the following process.
-
-See `here <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/docs/PreRuntime.md#2412-config>`_ for more information about PreRuntime.
-
-Change the code as follows to use YOLOX in this example.
-
-.. tip::
-
-   If you are using a USB camera, you can define the preprocessing input data as ``1920 x 1920``, as shown in the following code.
-
-   This is the maximum input size for Pre-runtime, and it allows you to use the same preprocessing settings for all USB cameras.
+The script input is a 640 x 480 BGR image, as the ResNet example uses.
+For YOLOX, change it to the 1920 x 1920 ``YUYV_422`` input of Step 1:
 
 .. code-block:: diff
-
-   # 4. Compile pre-processing using DRP-AI Pre-processing Runtime Only for RZ/V2H
-   # 4.1. Define the pre-processing data
-   config = preruntime.Config()
 
    # 4.1.1. Define input data of preprocessing
    - config.shape_in     = [1, 480, 640, 3]
@@ -262,104 +163,42 @@ Change the code as follows to use YOLOX in this example.
    config.order_in     = drpai_param.ORDER.HWC
    config.type_in      = drpai_param.TYPE.UINT8
 
-   # 4.1.2. Define output data of preprocessing (Will be model input)
-   model_shape_in = list(opts["input_shape"])
-   config.shape_out    = model_shape_in
-   config.format_out   = drpai_param.FORMAT.RGB
-   config.order_out    = drpai_param.ORDER.CHW
-   config.type_out     = drpai_param.TYPE.FP32
-   # Note: type_out depends on DRP-AI TVM[*1]. Usually FP32.
+You can make these two changes with ``sed``:
 
-   # 4.1.3. Define operators to be run.
-   r = 255
-   - cof_add = [-m*r for m in mean]
-   - cof_mul = [1/(s*r) for s in stdev]
-   config.ops = [
-       op.Resize(model_shape_in[3], model_shape_in[2], op.Resize.BILINEAR),
-       op.Normalize(cof_add, cof_mul)
-   ]
+.. code-block:: bash
 
-   # 4.2. Run DRP-AI Pre-processing Runtime
-   preruntime.PreRuntime(config, opts["output_dir"]+"/preprocess", PRODUCT)
+   sed -i -e 's/480, 640, 3/1920, 1920, 2/g' compile_onnx_model_quant.py
+   sed -i -e 's/FORMAT.BGR/FORMAT.YUYV_422/g' compile_onnx_model_quant.py
 
-For example, you can modify the script as follows.
-
-By default, the sample uses a USB camera. In this example, change it to use a MIPI camera.
-
-.. code-block:: console
-
-   root@docker_hostname:# sed -i -e 's/480, 640, 3/1920, 1920, 2/g' compile_onnx_model_quant.py
-   root@docker_hostname:# sed -i -e 's/FORMAT.BGR/FORMAT.YUYV_422/g' compile_onnx_model_quant.py
-   root@docker_hostname:# sed -i -e '/cof_add/d' compile_onnx_model_quant.py
-   root@docker_hostname:# sed -i -e '/cof_mul/d' compile_onnx_model_quant.py
-
-This completes the sample script modification.
-
-.. tip::
-
-   At ``# 4.1.1. Define input data of preprocessing``, this section defines the input format of Pre-runtime, such as the image format and input shape.
-
-   This setting must match the actual output of software-side preprocessing in the application or the camera input format.
-
-   At ``# 4.1.2. Define output data of preprocessing (Will be model input)``, this section defines the output format of Pre-runtime.
-
-   This setting must match the model input format.
-
-   For example, if YOLOX expects an input tensor corresponding to ``640 x 640 x 3`` in ``RGB``, the DRP-AI Pre-runtime output must be configured to generate that format.
+You do not need to change the output settings or the operators.
+The ``op.Resize`` operator resizes the image to the ``-s`` shape, and the ``op.Normalize`` operator uses the ``--norm_mean`` and ``--norm_std`` values of Step 2.
+With the YOLOX values, ``op.Normalize`` adds 0 and multiplies by 1, so the pixel values stay from 0 to 255.
 
 .. note::
 
-   A simple way to understand this flow is as follows:
+   To restore the original sample script, run ``git checkout compile_onnx_model_quant.py`` in the ``$REPO_ROOT/tutorials`` directory.
 
-   - The application receives the original input image
-   - The application may perform software-side preprocessing
-   - DRP-AI Pre-runtime then performs hardware-side preprocessing
-   - The final Pre-runtime output must match the model input exactly
+Step 4: Compile the Model
+"""""""""""""""""""""""""
 
-   Even if the camera input format and the model input format differ, Pre-runtime acts as the conversion stage between them.
+Compile YOLOX with the modified script:
 
-Compile the AI Model
-""""""""""""""""""""
+.. code-block:: bash
 
-Using the modified sample script from the previous section, compile YOLOX with the following command.
-
-.. code-block:: console
-
-   root@docker_hostname:# python3 compile_onnx_model_quant.py \
+   python3 compile_onnx_model_quant.py \
       $TRANSLATOR/../onnx_models/YoloX-S_VOC_sparse70.onnx \
       -o yolox_cam \
       -t $SDK \
       -d $TRANSLATOR \
       -c $QUANTIZER \
       -s 1,3,640,640 \
+      --norm_mean [0,0,0] \
+      --norm_std [0.00392156862745098,0.00392156862745098,0.00392156862745098] \
       --images $TRANSLATOR/../GettingStarted/tutorials/calibrate_sample/
 
-This sample script accepts options that specify the information required for compilation.
+The compiled model files are generated in the ``yolox_cam`` directory.
 
-In this example, the following options are used.
-
-.. list-table::
-   :widths: 30 70
-   :header-rows: 1
-
-   * - Option
-     - Description
-   * - argument
-     - Model file
-   * - ``-o``
-     - Output directory name
-   * - ``-t``
-     - Path to the toolchain
-   * - ``-d``
-     - Path to DRP-AI Translator
-   * - ``-c``
-     - Path to DRP-AI Quantizer
-   * - ``-s``
-     - Input shape of the target model
-   * - ``--images``
-     - Directory that contains calibration images
-
-Detailed option information is provided in the following table.
+This sample script accepts the following options:
 
 .. list-table::
    :widths: 28 47 25
@@ -368,71 +207,58 @@ Detailed option information is provided in the following table.
    * - Option
      - Description
      - Example
+   * - argument
+     - ONNX model file
+     - ``./model.onnx``
    * - ``-o``, ``--output_dir``
      - Output directory to save compile results
      - ``-o DIR_NAME``
    * - ``-t``, ``--toolchain_dir``
-     - Cross-compilation toolchain root directory
-     - ``-t DIR_NAME``
+     - Cross-compilation toolchain root directory.
+       The script does not use it. In the Docker container, use ``-t $SDK``.
+     - ``-t $SDK``
    * - ``-d``, ``--drp_compiler_dir``
-     - DRP-AI Translator root directory
-     - ``-d DIR_NAME``
-   * - ``-v``, ``--drp_compiler_version``
-     - DRP-AI Translator version, such as ``091`` or ``100``
-     - ``-v 100``
+     - DRP-AI Translator directory
+     - ``-d $TRANSLATOR``
    * - ``-c``, ``--quantization_tool``
-     - Quantization tool directory
-     - ``-c DIR_NAME``
+     - DRP-AI Quantizer directory
+     - ``-c $QUANTIZER``
    * - ``-s``, ``--input_shape``
-     - AI model input node shape
+     - AI model input node shape. It must match the input shape of the ONNX model.
      - ``-s 1,3,224,224``
-   * - ``-i``, ``--input_name``
-     - AI model input node name. This option is not required for PyTorch models.
-     - ``-i INPUT_NAME``
-   * - ``-n``, ``--num_frame``
-     - Number of images to use for calibration. Default: ``1``.
-     - ``-n 10``
    * - ``--images``
-     - Directory that contains calibration images
+     - Directory that contains calibration images.
+       If you omit it, random data is used for calibration.
      - ``--images DIR_NAME``
-   * - ``-r``, ``--record_dir``
-     - Calibration data record directory
-     - ``-r DIR_NAME``
-   * - ``--level``
-     - Optimization level at compile time.
-
-       The default value is ``1``, which uses optimal settings.
-
-       If you set this option to ``0``, more complex models can be deployed,
-
-       but inference speed is slower.
-     - ``--level 0``
+   * - ``--norm_mean``
+     - Normalization mean for the calibration data and the pre-processing.
+       Default: ``[0.485,0.456,0.406]``.
+     - ``--norm_mean [0,0,0]``
+   * - ``--norm_std``
+     - Normalization standard deviation for the calibration data and the pre-processing.
+       Default: ``[0.229,0.224,0.225]``.
+     - ``--norm_std [1,1,1]``
    * - ``-q``, ``--fp16``
      - Convert to FP16
      - ``-q``
    * - ``-f``, ``--cpu_data_type``
-     - CPU data type, such as ``float16`` or ``float32``. Default: ``float16``.
-     - ``-f float16``
+     - Data type of the final output: ``float16`` or ``float32``. Default: ``float16``.
+     - ``-f float32``
    * - ``-p``, ``--quantization_option``
-     - DRP-AI quantization option
+     - DRP-AI Quantizer options
      - ``-p "-az"``
+   * - ``--s_addr``
+     - Start address for the DRP-AI object mapping. Default: ``0x00000000``.
+     - ``--s_addr 0x00000000``
 
-For example, you can compile your model by using the sample script with options such as the following.
+Next Steps
+""""""""""
 
-.. code-block:: console
-
-   python3 compile_onnx_model_quant.py \
-      ./resnet50-v1-7.onnx \
-      -o resnet50_v1_onnx \
-      -t $SDK \
-      -d $TRANSLATOR \
-      -c $QUANTIZER \
-      --images $TRANSLATOR/../GettingStarted/tutorials/calibrate_sample/ \
-      -v 100
+- Copy the ``yolox_cam`` directory to the board, as described in :ref:`how_to_deploy_model_files`.
+  The same page explains how to check whether the model fits in the DRP-AI memory.
+- To build a camera application that uses the model, see :ref:`build_ruhmi_applications`.
 
 .. tip::
-
-   If the compilation process fails, try adding the ``--mera1`` option to the command above to use the MERA1 compiler instead of the MERA2 compiler.
 
    If you have any questions or need further assistance, feel free to contact us on GitHub:
    `renesas-rdk <https://github.com/renesas-rdk/rzv2h_rdk_documentation>`_.
