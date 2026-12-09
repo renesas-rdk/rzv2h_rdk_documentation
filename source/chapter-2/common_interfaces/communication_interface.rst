@@ -25,7 +25,7 @@ The RZ/V2H RDK is equipped with two CAN-FD (Controller Area Network Flexible Dat
    #. **By default, the RZ/V2H RDK uses the CAN-FD feature**. To use the CAN with Classic CAN frames, you have to rebuild the device tree
       blob with the CAN-FD feature disabled.      
 
-      Edit the `rzv2h-rdk-can.dts <https://github.com/renesas-rdk/linux-rz/blob/ubuntu/rz-v2h-rdk/arch/arm64/boot/dts/renesas/overlays/rzv2h-rdk-can.dts>`_
+      Edit the `rzv2h-rdk-can.dts`
       file, add the ``renesas,no-can-fd;`` property to the CAN nodes, and then
       :ref:`rebuild the device tree blob <linux_kernel_and_device_tree>`.
 

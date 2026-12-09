@@ -99,7 +99,7 @@ The following table describes the available overlay loading options.
 
   .. warning::
 
-     Enable this overlay **only** with the default remoteproc IPL (``RZ_SRAM_REGION_ACCESS`` + ``RZ_REMOTEPROC``). Disable it with any other Multi-OS IPL mode (CM33 cold boot, CM33 firmware load/CA55 1.8 GHz, CM33/CR8 started from U-Boot). In these modes, the IPL, U-Boot, or CM33 already starts the remote cores, and a remoteproc ``stop``/``start`` resets them. See :ref:`build_ipl`.
+     Enable this overlay **only** with the default remoteproc IPL (``IPL_MODE=remoteproc``: ``RZ_SRAM_REGION_ACCESS`` + ``RZ_REMOTEPROC``). Disable it with any other Multi-OS IPL mode (CM33 cold boot, CM33 firmware load/CA55 1.8 GHz, CM33/CR8 started from U-Boot). In these modes, the IPL, U-Boot, or CM33 already starts the remote cores, and a remoteproc ``stop``/``start`` resets them. See :ref:`build_ipl`.
 
 .. note::
 

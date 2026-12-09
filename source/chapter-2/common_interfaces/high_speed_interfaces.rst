@@ -309,7 +309,7 @@ The following USB Wi-Fi adapters have been tested and are compatible with the RZ
 
    If you want to use a different USB Wi-Fi adapter, make sure the required driver is available for the RZ/V2H RDK.
 
-   You need to identify the appropriate driver for the USB Wi-Fi adapter and enable it in the Linux kernel configuration file. For example, add ``CONFIG_MT7601U=y`` to ``linux-rz/arch/arm64/configs/renesas_defconfig``, then rebuild and deploy the kernel image.
+   You need to identify the appropriate driver for the USB Wi-Fi adapter and enable it in the Linux kernel configuration file. For example, add ``CONFIG_MT7601U=y`` to ``workspace/rzv2h-rdk/linux/arch/arm64/configs/renesas_defconfig`` in ``rdk-utils``, then rebuild and install the kernel.
 
    Refer to the :ref:`Custom Linux Kernel and Device Tree <build_kernel>` section for instructions on how to add support for additional drivers by modifying the Linux kernel.
 
