@@ -58,7 +58,7 @@ Note for Integration
 
 The peripherals which are NOT enabled enter Module Standby Mode after the Linux kernel is booted up. That means the peripherals used on the CM33 side might stop working at that time.
 
-To avoid such a situation, Multi-OS Package incorporates the commit for the: `drivers/clk/renesas/r9a09g057-cpg.c <https://github.com/renesas-rdk/linux-rz/blob/ubuntu/rz-v2h-rdk/drivers/clk/renesas/r9a09g057-cpg.c>`_.
+To avoid such a situation, Multi-OS Package incorporates the commit for the: `drivers/clk/renesas/r9a09g057-cpg.c <https://github.com/renesas-rdk/linux-rz/blob/ubuntu/rz-v2h-rdk-v6.18.20/drivers/clk/renesas/r9a09g057-cpg.c>`_.
 
 This commit prevents GTM used in RPMsg demo program from entering Module Standby Mode. If you have any other peripherals which you would like to stop entering Module Standby implicitly, update the patch as shown below:
 
@@ -116,10 +116,10 @@ Method 1: Modify the Device Tree Source
    .. code-block:: bash
 
       # If you are using the RZ/V2H RDK version 1.0, open the following file:
-      linux-rz/arch/arm64/boot/dts/renesas/rzv2h-rdk-ver1.dts
+      workspace/rzv2h-rdk/linux/arch/arm64/boot/dts/renesas/rzv2h-rdk-ver1.dts
 
       # If you are using the RZ/V2H RDK version 1.0.1, open the following file:
-      linux-rz/arch/arm64/boot/dts/renesas/rzv2h-rdk-ver101.dts
+      workspace/rzv2h-rdk/linux/arch/arm64/boot/dts/renesas/rzv2h-rdk-ver101.dts
 
 #. Find the peripheral node you want to disable. For example, to disable ``spi0``, locate the following block:
 

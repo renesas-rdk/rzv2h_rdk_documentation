@@ -10,32 +10,32 @@ The default IPL of the RZ/V2H RDK runs in **remoteproc** mode: CA55 boots first 
 
 Both modes need an IPL built from source and booting from **xSPI flash**. The kernel, device tree, and root filesystem are still loaded from the microSD card.
 
-This section follows chapters 5 and 6 of the `RZ/V2H Quick Start Guide for RZ/V Multi-OS Package <https://www.renesas.com/en/document/qsg/rzv2h-quick-start-guide-rzv-multi-os-package>`_ (R01QS0077EJ0420), adapted to the RZ/V2H RDK and the `rz-utils <https://github.com/renesas-rdk/rz-utils/tree/ubuntu/rz-v2h-rdk>`_ build scripts.
+This section follows chapters 5 and 6 of the `RZ/V2H Quick Start Guide for RZ/V Multi-OS Package <https://www.renesas.com/en/document/qsg/rzv2h-quick-start-guide-rzv-multi-os-package>`_ (R01QS0077EJ0420), adapted to the RZ/V2H RDK and the `rdk-utils <https://github.com/renesas-rdk/rdk-utils>`_ build tool.
 
 .. list-table::
    :header-rows: 1
    :widths: 25 35 40
 
    * - **Mode**
-     - **IPL options (IPL_FEATURES)**
+     - **IPL_MODE (IPL options)**
      - **Other changes**
    * - CA55 1.8 GHz clock-up
-     - ``RZ_CM33_FIRMWARE_LOAD RZ_CA55_CPU_CLOCKUP``
+     - ``ca55-1.8ghz`` (``RZ_CM33_FIRMWARE_LOAD RZ_CA55_CPU_CLOCKUP``)
      - Kernel device tree patch (CA55 OPPs), CM33 firmware with **Clock up for CA55** enabled, written to xSPI flash
    * - CM33 cold boot
-     - ``RZ_CM33_COLDBOOT``
+     - ``cm33-coldboot`` (``RZ_CM33_COLDBOOT``)
      - CM33 firmware with **Launch CA55(core0)** enabled, written and started from e² studio
 
 .. important::
 
    - Remoteproc is not available in these modes. Comment out ``enable_overlay_remoteproc=1`` in ``/boot/uEnv.txt`` on the target board before you boot with the new IPL. See :ref:`Device Tree Overlay <device_tree_overlay>`.
    - Use the IPL that matches your board version (``ver1`` or ``ver101``). See :ref:`rdk_board_versions`.
-   - To return to the default mode, build the IPL with the default options, flash it as described in :ref:`Quick Setup Guide - Option 2: xSPI Boot Mode <quick_setup_rdk_guide>`, revert the kernel patch if you applied it, and set ``enable_overlay_remoteproc=1`` again.
+   - To return to the default mode, build the IPL with ``./build.sh rzv2h-rdk ipl``, flash it as described in :ref:`Quick Setup Guide - Option 2: xSPI Boot Mode <quick_setup_rdk_guide>`, rebuild and install the kernel with ``./build.sh rzv2h-rdk`` (this takes the CA55 1.8 GHz kernel patch out again), and set ``enable_overlay_remoteproc=1`` again.
 
 Prerequisites
 """""""""""""
 
-- The build environment of ``rz-utils`` is set up as described in :ref:`linux_kernel_and_device_tree`. The commands below run from ``rz-utils/local-build-scripts``, and ``$WORKDIR`` and ``$KERNEL_DIR`` are the values in ``config.ini``.
+- ``rdk-utils`` is set up as described in :ref:`linux_kernel_and_device_tree`. The commands below run from the ``rdk-utils`` directory.
 - The RZ/V2H RDK boots Linux from the microSD card (see :ref:`quick_setup_rdk_guide`).
 - e² studio and RZ/V FSP 4.2 are installed (see :ref:`Requirement <multi_os_requirement>`).
 - A Windows PC with a terminal emulator (for example, Tera Term) to write the xSPI flash in SCIF download mode.
@@ -80,16 +80,11 @@ Build the IPL
 
    .. code-block:: bash
 
-      cd ~/rzv2h_workspace/rz-utils/local-build-scripts
-      IPL_FEATURES="RZ_CM33_FIRMWARE_LOAD RZ_CA55_CPU_CLOCKUP" ./main_build.sh ipl
+      IPL_MODE=ca55-1.8ghz ./build.sh rzv2h-rdk ipl
 
-   For RDK ver1, add ``IPL_BOARDS=ver1``. ``IPL_FEATURES`` replaces the options in ``ipl_build/machine-features.conf``.
+   For RDK ver1, add ``IPL_BOARDS=ver1``.
 
-   .. note::
-
-      Do not combine these options with ``RZ_REMOTEPROC`` or ``RZ_CM33_COLDBOOT``. ``build_ipl.sh`` rejects unsupported combinations.
-
-#. Check the output in ``$WORKDIR/ipl-out/rzv2h-rdk-<ver>/``:
+#. Check the output in ``workspace/rzv2h-rdk/ipl-out/rzv2h-rdk-<ver>/``:
 
    - ``bl2_bp_spi-rzv2h-rdk-<ver>.srec``
    - ``fip-rzv2h-rdk-<ver>.srec``
@@ -104,30 +99,36 @@ Update the Kernel Device Tree
 
 The CA55 OPP table in ``r9a09g057.dtsi`` is defined for a 1.7 GHz PLL (1.7 GHz, 850, 425, and 212.5 MHz). With the 1.8 GHz PLL, it must be changed to 1.8 GHz, 900, 450, and 225 MHz. The patch is not in the kernel branch because it is wrong in the other modes.
 
-#. Apply the patch to the kernel source:
+#. Build the kernel in the same mode.
+   In the ``ca55-1.8ghz`` mode, the ``kernel`` target applies the patch to the kernel source:
 
    .. code-block:: bash
 
-      git -C $KERNEL_DIR am $PWD/ipl_build/kernel/0001-arm64-dts-renesas-r9a09g057-CA55-OPPs-for-1.8GHz-PLL.patch
+      IPL_MODE=ca55-1.8ghz ./build.sh rzv2h-rdk
 
-#. Rebuild the device trees:
+   The build prints ``Kernel patch applied: 0001-arm64-dts-renesas-r9a09g057-CA55-OPPs-for-1.8GHz-PLL.patch``.
+
+   .. important::
+
+      Pass ``IPL_MODE=ca55-1.8ghz`` every time you rebuild the kernel for this mode.
+      A build without it takes the patch out again.
+
+#. Check the build.
+   ``verify`` also checks that the device trees and the IPL that you built use the same CA55 clock:
 
    .. code-block:: bash
 
-      ./main_build.sh kernel dtbs
+      ./build.sh rzv2h-rdk verify
 
-#. Copy the device tree of your board to the target board, for example ``rzv2h-rdk-ver101.dtb``:
+#. Install the kernel on the target board, **without** ``--reboot``:
 
    .. code-block:: bash
 
-      # On the host machine
-      scp $KERNEL_DIR/arch/arm64/boot/dts/renesas/rzv2h-rdk-ver101.dtb <user>@<board_ip>:/tmp/
+      SSHPASS=<password> ./build.sh rzv2h-rdk install <user>@<board-ip>
 
-      # On the target board
-      sudo cp /boot/dtb/renesas/rzv2h-rdk-ver101.dtb /boot/dtb/renesas/rzv2h-rdk-ver101.dtb.bak
-      sudo cp /tmp/rzv2h-rdk-ver101.dtb /boot/dtb/renesas/
-
-   You can also deploy the full build output as described in :ref:`linux_kernel_and_device_tree`.
+   Do not reboot the board yet.
+   The kernel of this build needs the IPL of the same mode, which you write in `Write the Build Artifacts to xSPI Flash`_.
+   For the details of ``install``, see :ref:`linux_kernel_and_device_tree`.
 
 #. On the target board, comment out the remoteproc overlay in ``/boot/uEnv.txt``:
 
@@ -274,16 +275,11 @@ Build the IPL
 
    .. code-block:: bash
 
-      cd ~/rzv2h_workspace/rz-utils/local-build-scripts
-      IPL_FEATURES="RZ_CM33_COLDBOOT" ./main_build.sh ipl
+      IPL_MODE=cm33-coldboot ./build.sh rzv2h-rdk ipl
 
-   For RDK ver1, add ``IPL_BOARDS=ver1``.
+   For RDK ver1, add ``IPL_BOARDS=ver1``. Only the xSPI BL2 is built.
 
-   .. note::
-
-      ``RZ_CM33_COLDBOOT`` cannot be combined with ``RZ_REMOTEPROC``, ``RZ_CM33_FIRMWARE_LOAD``, or ``RZ_CA55_CPU_CLOCKUP``. Only the xSPI BL2 is built.
-
-#. Check the output in ``$WORKDIR/ipl-out/rzv2h-rdk-<ver>/``: ``bl2_bp_spi-rzv2h-rdk-<ver>.srec``, ``fip-rzv2h-rdk-<ver>.srec``, ``Flash_Writer_SCIF_RZV2H_DEV_INTERNAL_MEMORY.mot``, and ``ipl-info.md``.
+#. Check the output in ``workspace/rzv2h-rdk/ipl-out/rzv2h-rdk-<ver>/``: ``bl2_bp_spi-rzv2h-rdk-<ver>.srec``, ``fip-rzv2h-rdk-<ver>.srec``, ``Flash_Writer_SCIF_RZV2H_DEV_INTERNAL_MEMORY.mot``, and ``ipl-info.md``.
 
 #. On the target board, comment out the remoteproc overlay in ``/boot/uEnv.txt``:
 
@@ -346,7 +342,27 @@ The CM33 firmware is written to xSPI flash and started from e² studio with the 
 
    .. note::
 
-      If you enable **Clock up for CA55**, the kernel device tree must also use the 1.8 GHz OPP table. Apply the kernel patch as described in `Update the Kernel Device Tree`_.
+      If you enable **Clock up for CA55**, the kernel device tree must also use the 1.8 GHz OPP table.
+      ``rdk-utils`` applies the OPP patch only in the ``ca55-1.8ghz`` mode, so apply it yourself, and then build the kernel in the ``cm33-coldboot`` mode:
+
+      .. code-block:: bash
+
+         git -C workspace/rzv2h-rdk/linux am $PWD/boards/rzv2h-rdk/patches/kernel/0001-arm64-dts-renesas-r9a09g057-CA55-OPPs-for-1.8GHz-PLL.patch
+         IPL_MODE=cm33-coldboot ./build.sh rzv2h-rdk
+
+      In this combination, ``verify`` and ``install`` report that the IPL runs the CA55 at 1.7 GHz, because the CM33 firmware, not the IPL, raises the clock.
+      Copy the device tree to the board yourself, for example, for ver101:
+
+      .. code-block:: bash
+
+         # On the host PC
+         scp workspace/rzv2h-rdk/deploy/boot/dtb/renesas/rzv2h-rdk-ver101.dtb <user>@<board-ip>:/tmp/
+
+         # On the target board
+         sudo cp /boot/dtb/renesas/rzv2h-rdk-ver101.dtb /boot/dtb/renesas/rzv2h-rdk-ver101.dtb.bak
+         sudo cp /tmp/rzv2h-rdk-ver101.dtb /boot/dtb/renesas/
+
+      To remove the patch again, run ``./build.sh rzv2h-rdk kernel reset-src``.
 
 #. Click **Generate Project Content** to apply the changes to the project.
 
