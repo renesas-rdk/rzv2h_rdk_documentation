@@ -47,6 +47,12 @@ Requirement
 - SEGGER J-Link: JTAG debugger for flashing firmware and debugging.
 - `RZ/V FSP version 4.2 <https://github.com/renesas/rzv-fsp/tree/v4.2.0>`_ installed on the development machine. Follow the instructions in the `RZ/V FSP Getting Started Guide <https://www.renesas.com/en/document/apn/rzv-getting-started-flexible-software-package>`_ to set up the FSP.
 
+.. note::
+
+   The Multi-OS examples and the procedures in this section are verified with RZ/V FSP 4.2 and RZ/V Multi-OS Package 4.2.
+   You can use a newer RZ/V FSP version, but you must port the example projects to it yourself.
+   A newer FSP version can also install a different J-Link DLL version, so check the J-Link DLL version that the procedures require (see :ref:`multi_os_boot_modes`).
+
 Note for Integration
 """"""""""""""""""""
 
