@@ -17,7 +17,7 @@ exchange the board position as FEN throughout.
    ``rzv_chess_pieces_detection`` requires 1 GB of reserved memory for the DRP-AI IP, but the
    default RZ/V2H RDK device tree reserves only 512 MB.
 
-   In the ``rzv2h-rdk-ver1.dts`` file, increase the size of the ``drp_reserved`` node from
+   In the ``rzv2h-rdk-ver1.dts`` or ``rzv2h-rdk-ver101.dts`` file, increase the size of the ``drp_reserved`` node from
    ``0x20000000`` to ``0x40000000``, and then
    :ref:`rebuild the device tree blob <modify_dts>`:
 
@@ -545,7 +545,7 @@ stack up in this order, each in its own terminal.
         - ``white``
         - Which side the robot plays. Sets the board renderer's orientation.
       * - ``model_type``
-        - ``yolov8x_chess_pieces``
+        - ``yolov8l_chess_pieces``
         - Detection model folder used by ``rzv_chess_pieces_detection``.
 
    .. note::
