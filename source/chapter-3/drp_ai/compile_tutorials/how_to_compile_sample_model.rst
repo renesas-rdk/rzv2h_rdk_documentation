@@ -1,98 +1,140 @@
 .. _how_to_compile_sample_model:
 
-How to Compile Sample Model
-^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Quick Start: Compile and Run a Sample Model
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The following is an example of how to compile the model with the DRP-AI TVM extension package.
+This tutorial takes you through the whole DRP-AI workflow once, with a known-good model.
+You compile the ResNet18 image classification model, build the ``tutorial_app`` example application of RUHMI MPU DRP-AI3, and run inference on the RZ/V2H RDK.
 
-.. figure:: ../../../images/overview.png
-   :width: 100%
-   :alt: Overview
-   :align: center
+It follows `Compile with Sample Scripts <https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/Release-2026-11-30/tutorials/README.md>`_ and `DRP-AI3 Application Example <https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/Release-2026-11-30/apps/README.md>`_ of RUHMI MPU DRP-AI3, adapted to the Docker container.
 
-   Overview
+Before you start, complete :ref:`byom_ruhmi_setup`.
+Steps 1 to 4 run in the ``linux/amd64`` Docker container, because the DRP-AI Translator runs only on x86_64.
 
-There are 3 tutorials about AI deployment tools for RZ/V2H RDK.
+Step 1: Load the RUHMI Environment
+""""""""""""""""""""""""""""""""""
 
-- For an easy understanding of DRP-AI TVM by using a sample model, follow the instructions on this page.
-- To learn how to prune your own model, `click here <https://renesas-rz.github.io/rzv_drp-ai_tvm/pruning.html>`_.
-- To learn how to compile your own model, :ref:`click here <how_to_compile_your_own_model>`.
+Open a shell in the Docker container, and load the RUHMI environment:
 
-Getting Started
-"""""""""""""""
+.. code-block:: bash
 
-The next section provides a tutorial on how to compile a sample ONNX model using the DRP-AI TVM extension package.
+   docker exec -it ros2_cross_build_container bash
+   source ruhmi-env
 
-Follow the instructions to set up the environment, compile the model using the sample script, and confirm the output.
+Step 2: Download the ONNX Model
+"""""""""""""""""""""""""""""""
 
-Workflow
-"""""""""
+Download the ResNet18 ONNX model, and then fix its batch size to 1:
 
-From this point on, follow these steps.
+.. code-block:: bash
 
-.. figure:: ../../../images/workflow.png
-   :width: 800px
-   :alt: Workflow
-   :align: center
+   cd $REPO_ROOT/tutorials/
 
-   Workflow
+   wget https://github.com/onnx/models/raw/main/validated/vision/classification/resnet/model/resnet18-v1-7.onnx
+   onnxsim resnet18-v1-7.onnx resnet18-v1-7.onnx --overwrite-input-shape 1,3,224,224
 
-Setup Environment
-"""""""""""""""""
+Step 3: Compile the Model
+"""""""""""""""""""""""""
 
-Refer to `Installing DRP-AI TVM1 with Docker (MERA2) <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/setup/README.md#installing-drp-ai-tvm1-with-docker-mera2>`_ to set up the environment before you begin this workflow.
+Compile the model with the sample script of RUHMI MPU DRP-AI3:
+
+.. code-block:: bash
+
+   python3 compile_onnx_model_quant.py \
+       ./resnet18-v1-7.onnx \
+       -o resnet18_onnx \
+       -t $SDK \
+       -d $TRANSLATOR \
+       -c $QUANTIZER \
+       --images $TRANSLATOR/../GettingStarted/tutorials/calibrate_sample/ \
+       -s 1,3,224,224
+
+The script quantizes the model to INT8 with the calibration images in the ``--images`` directory, and compiles both the model and the DRP-AI pre-processing.
+When the compilation is complete, the script prints the following message:
+
+.. code-block:: text
+
+   =================================================
+   [Wrapper finished]
+      Please check 'resnet18_onnx' directory
+   =================================================
+
+The ``resnet18_onnx`` directory now contains the DRP-AI model files, and its ``preprocess`` subdirectory contains the DRP-AI pre-processing files.
+:ref:`how_to_deploy_model_files` describes each file.
+
+Step 4: Build ``tutorial_app``
+""""""""""""""""""""""""""""""
+
+Build the example application with the cross-compilation toolchain file of the Docker container:
+
+.. code-block:: bash
+
+   cd $REPO_ROOT/apps
+   mkdir -p build
+   cd build
+
+   cmake -DCMAKE_TOOLCHAIN_FILE=$TOOLCHAINS_WS/cross.cmake ..
+   make -j$(nproc)
+
+The ``tutorial_app`` binary is generated in the ``$REPO_ROOT/apps/build`` directory.
 
 .. note::
 
-   There is no need to use Ubuntu 22.04 for the installation, as the DRP-AI TVM extension package can be installed on any Linux distribution that supports Docker.
+   The RUHMI MPU DRP-AI3 documentation uses ``-DCMAKE_TOOLCHAIN_FILE=$REPO_ROOT/apps/toolchain/runtime.cmake``.
+   Do not use it in the Docker container, because it requires the Yocto SDK.
 
-   We recommend using an Ubuntu 24.04 machine for the DRP-AI TVM extension package, as it provides a consistent and isolated environment for ROS 2 Jazzy development.
+Step 5: Copy the Files to the Board
+"""""""""""""""""""""""""""""""""""
 
-Compile AI Models
-"""""""""""""""""
-
-All subsequent operations are performed within the container created in the above steps.
-
-To enter the container, execute the following command in the terminal.
+``tutorial_app`` expects the model directory and the ``assets`` directory next to it.
+Collect them in one directory, and copy it to the board:
 
 .. code-block:: bash
 
-   docker start drp-ai_tvm_${PRODUCT,,}_container_${USER}
-   docker exec -it drp-ai_tvm_${PRODUCT,,}_container_${USER} bash
+   # In the Docker container
+   mkdir -p ~/drp-ai
+   cp -r $REPO_ROOT/tutorials/resnet18_onnx $REPO_ROOT/apps/assets $REPO_ROOT/apps/build/tutorial_app ~/drp-ai/
+   scp -r ~/drp-ai ubuntu@<board_ip>:~/
 
-Download an ONNX Model
-~~~~~~~~~~~~~~~~~~~~~~
+The directory on the board looks as follows:
 
-In this example, ``resnet18`` is used.
+.. code-block:: text
 
-First, download the ONNX model file from the following URL by using the following command.
+   drp-ai/
+      ├── tutorial_app             # Application
+      ├── resnet18_onnx            # Model files
+      │  ├── addr_map.txt
+      │  ├── ...
+      │  └── preprocess
+      └── assets
+         ├── sample.bmp            # Input image
+         ├── synset_words_imagenet.txt
+         └── ImageNetLabels.txt
 
-.. code-block:: bash
+Step 6: Run Inference on the Board
+""""""""""""""""""""""""""""""""""
 
-   cd $TVM_ROOT/tutorials/
-   wget https://github.com/onnx/models/raw/main/validated/vision/classification/resnet/model/resnet18-v1-7.onnx
-
-Compile an ONNX Model
-~~~~~~~~~~~~~~~~~~~~~
-
-Compile the ONNX model you just downloaded by using the prepared sample script.
-
-.. code-block:: bash
-
-   python3 compile_onnx_model_quant.py ./resnet18-v1-7.onnx -o resnet18_onnx -t $SDK -d $TRANSLATOR -c $QUANTIZER --images $TRANSLATOR/../GettingStarted/tutorials/calibrate_sample/
-
-Confirm the output.
-
-.. code-block:: bash
-
-   ls resnet18_onnx
-
-Example output:
+On the board, run ``tutorial_app`` as the ``ubuntu`` user:
 
 .. code-block:: bash
 
-   input_0.bin  preprocess  interpreter_out  project.mdp  mera.plan  sub_0000__CPU_DRP_TVM  model_subgraphs.json
+   cd ~/drp-ai
+   ./tutorial_app
 
-They are the compiled model files that can be deployed on the RZ/V2H platform with the DRP-AI Driver.
+The application classifies ``assets/sample.bmp`` and prints the top 5 results, for example:
 
-To deploy the model files on the RZ/V2H platform, refer to the :ref:`How to Deploy Model Files <how_to_deploy_model_files>` section for more details.
+.. code-block:: text
+
+   [INFO ][DrpAiRuntimeWrapper] LoadModel succeeded: resnet18_onnx
+   [TIME] Pre Processing Time: 1.73 msec.
+   [TIME] AI Processing Time: 2.30 msec.
+   Result ----------------------
+     Top 1 [ 74.6%] : [beagle]
+     Top 2 [  9.1%] : [English foxhound]
+     ...
+
+Next Steps
+""""""""""
+
+- To compile your own model for a camera application, see :ref:`how_to_compile_your_own_model`.
+- To build and run the camera sample applications of RUHMI MPU DRP-AI3, see :ref:`build_ruhmi_applications`.
