@@ -3,7 +3,7 @@
 Validate and Profile Compiled Models
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-After you compile a model with DRP-AI TVM, check how the model behaves on the RZ/V2H RDK board before you integrate it into an application.
+After you compile a model with RUHMI MPU DRP-AI3 v3.0.0, check how the model behaves on the RZ/V2H RDK board before you integrate it into an application.
 
 The DRP-AI Deployment tool evaluates and profiles models compiled for the DRP-AI accelerator. For a compiled model, it answers two questions:
 
@@ -45,13 +45,12 @@ The tool supports the following model types. They correspond to the models of th
      - HRNetV2 hand keypoints
    * - ``yolox``
      - ``detection``
-     - YOLOX hand detection
+     - YOLOX detection, with the output cut at the three head concatenations
    * - ``yolov8_detect``
      - ``detection``
-     - YOLOv8 rock-paper-scissors gesture detection
-   * - ``yolov8_obb``
-     - ``obb_detection``
-     - YOLOv8 oriented bounding box (OBB) detection
+     - YOLOv8 detection
+
+The tool supports only model folders compiled with RUHMI MPU DRP-AI3 v3.0.0 (DRP-AI Translator i8). It rejects a RUHMI 2.x (MERA) model folder before it contacts the board.
 
 To add a model type that the tool does not support, see `Adding a Model <https://github.com/renesas-rdk/drp-ai-deployment/blob/main/docs/ADDING_A_MODEL.md>`__ in the DRP-AI Deployment repository.
 
@@ -75,26 +74,35 @@ The host PC and the board need the following software:
      - 3.12 (system Python)
    * - Python packages
      - PyYAML (``python3-yaml``). Optional: ``pandas``, for tables in the terminal.
-     - ``mera``, ``mera2_runtime``, and ``tvm`` wheels from `DRP-AI TVM v2.8.0-hotfix2 <https://github.com/renesas-rz/rzv_drp-ai_tvm/tree/v2.8.0-hotfix2/how-to/python>`__; ``python3-opencv`` 4.6.0, preinstalled on the RZ/V2H RDK Ubuntu image
+     - NumPy, PyYAML, and ``python3-opencv`` 4.6.0, preinstalled on the RZ/V2H RDK Ubuntu image
    * - Tools
      - ``ssh``, ``rsync``, and ``sshpass`` for password login
-     - SSH server, ``rsync``, ``python3-venv``
+     - SSH server, ``rsync``, ``python3-venv``, ``g++``
+   * - DRP-AI
+     - None
+     - DRP-AI driver with ``/dev/drpai0`` and ``/usr/include/linux/drpai.h``, included in the RZ/V2H RDK Ubuntu image
 
 Set Up the RZ/V2H RDK
 """""""""""""""""""""
 
-On Ubuntu 24.04, the system Python does not accept ``pip`` installations (PEP 668), so the MERA and TVM wheels go into a virtual environment. The virtual environment also uses the OpenCV 4.6.0 package that is preinstalled on the RZ/V2H RDK Ubuntu image. The board needs internet access while ``pip`` installs the wheel dependencies.
+The tool builds a small native library on the board the first time it runs, so the board needs a C++ compiler and the DRP-AI driver header ``linux/drpai.h``. The RZ/V2H RDK Ubuntu image includes the header. The tool needs no extra Python package on the board: NumPy, PyYAML, and OpenCV 4.6.0 come with the image, and a virtual environment reuses them.
 
 Run the following steps on the board:
 
-1. Install the Python ``venv`` module and ``rsync``:
+1. Install the Python ``venv`` module, ``rsync``, and the C++ compiler:
 
    .. code-block:: bash
 
       sudo apt update
-      sudo apt install -y python3-venv rsync
+      sudo apt install -y python3-venv rsync g++
 
-2. Create the workspace and the virtual environment. Check that Python is 3.12 and OpenCV is 4.6.0:
+2. Check that the DRP-AI device and its header exist:
+
+   .. code-block:: bash
+
+      ls -l /dev/drpai0 /usr/include/linux/drpai.h
+
+3. Create the workspace and the virtual environment. Check that Python is 3.12 and OpenCV is 4.6.0:
 
    .. code-block:: bash
 
@@ -103,28 +111,8 @@ Run the following steps on the board:
       python3 --version
       python3 -c "import cv2; print(cv2.__version__)"
       python3 -m venv --system-site-packages .venv
-      source .venv/bin/activate
 
-   The ``--system-site-packages`` option gives the virtual environment access to the preinstalled OpenCV package.
-
-3. Download the MERA and TVM wheels:
-
-   .. code-block:: bash
-
-      TVM_REF=v2.8.0-hotfix2
-      BASE=https://raw.githubusercontent.com/renesas-rz/rzv_drp-ai_tvm/${TVM_REF}/how-to/python
-      for whl in \
-          mera-2.6.0-cp312-cp312-linux_aarch64.whl \
-          mera2_runtime-2.6.0-cp312-cp312-linux_aarch64.whl \
-          tvm-0.7.0.dev1619+g57142b014-cp312-cp312-linux_aarch64.whl; do
-        curl -fL -o "$whl" "$BASE/$whl"
-      done
-
-4. Install the wheels into the virtual environment:
-
-   .. code-block:: bash
-
-      pip install ./*.whl
+   The ``--system-site-packages`` option gives the virtual environment access to the preinstalled NumPy, PyYAML, and OpenCV packages.
 
 The tool creates the rest of the workspace (the repository mirror, the model folders, and the job directories) when it runs.
 
@@ -175,7 +163,7 @@ Run the following steps on the host PC:
 Quick Start
 """""""""""
 
-The repository includes a compiled MediaPipe hand landmark model in ``examples/mediapipe_hand_landmark/``. The ``settings.json`` file in the repository runs it against the ``mediapipe_hand_keypoints`` dataset. Run it to check the setup before you evaluate your own models:
+The repository includes a MediaPipe hand landmark model compiled with RUHMI MPU DRP-AI3 v3.0.0 in ``examples/mediapipe_hand_landmark/``. The ``settings.json`` file in the repository runs it against the ``mediapipe_hand_keypoints`` dataset. Run it to check the setup before you evaluate your own models:
 
 1. Open ``settings.json`` and set ``board.host`` to the IP address of your board.
 
@@ -221,12 +209,16 @@ Each invocation of ``drpai.py`` replaces ``summary.md`` with the runs of that in
 
    * - Task
      - Metrics
-   * - Detection, OBB detection
+   * - Detection, oriented bounding box (OBB) detection
      - Precision, recall, F1 score, mean intersection over union (IoU), mean average precision (mAP) at an IoU of 0.50, and mAP averaged over IoU values from 0.50 to 0.95
    * - 2D keypoints
      - Mean end-point error (EPE) in pixels, normalized mean error (NME), and percentage of correct keypoints (PCK)
 
-For the example model, ``reports/mediapipe/evaluation/evaluation_summary.md`` shows a mean EPE of about 3.80 px and a PCK of about 0.91.
+.. note::
+
+   OBB detection is not available. It is not verified on hardware with RUHMI 3.0. You can use it with your own model, but correct results are not guaranteed.
+
+For the example model, ``reports/mediapipe/evaluation/evaluation_summary.md`` shows a mean EPE of about 4.08 px and a PCK of about 0.95.
 
 ``profiling_report.md`` contains the following values:
 
@@ -241,9 +233,9 @@ For the meaning of each value, see `Understanding the Numbers <https://github.co
 Evaluate Your Own Model
 """""""""""""""""""""""
 
-To evaluate a model that you compiled, for example with the :ref:`DRP-AI Model Compilation Tutorials <tutorial_prerequisites>`, add a run to ``settings.json``. The following procedure uses the YOLOX hand detection model, which the tutorial writes to ``$TVM_ROOT/data/yolox_hand_fhd_crop``:
+To evaluate a model that you compiled with RUHMI MPU DRP-AI3 v3.0.0, add a run to ``settings.json``. The following procedure uses the RUHMI 3.0 build of the YOLOX hand detection model in ``config/models/yolox_hand/`` of `rzv_pose_estimation <https://github.com/renesas-rdk/rzv_pose_estimation>`__:
 
-1. Copy the compiled model folder to the host PC, for example to ``~/models/yolox_hand_fhd_crop``.
+1. Copy the compiled model folder to the host PC, for example to ``~/models/yolox_hand``.
 
 2. Add the following entry to the ``runs`` list in ``settings.json``:
 
@@ -253,7 +245,7 @@ To evaluate a model that you compiled, for example with the :ref:`DRP-AI Model C
         "name": "yolox_eval",
         "model": "yolox",
         "model_key": "yolox_hand",
-        "model_path": "/home/<user>/models/yolox_hand_fhd_crop",
+        "model_path": "/home/<user>/models/yolox_hand",
         "evaluation": { "dataset": "datasets_ground_truth/yolox_hand_bbox" }
       }
 
@@ -269,12 +261,9 @@ To evaluate a model that you compiled, for example with the :ref:`DRP-AI Model C
       * - ``yolox``
         - ``yolox_hand``
         - ``datasets_ground_truth/yolox_hand_bbox``
-      * - ``yolov8_detect``
-        - ``yolov8_rps``
-        - ``datasets_ground_truth/yolov8_rps``
-      * - ``yolov8_obb``
-        - ``yolov8n_obb_soft_objects``
-        - ``datasets_ground_truth/yolov8_obb_soft_objects``
+      * - ``yolox``
+        - ``yolox_soft_objects``
+        - ``datasets_ground_truth/yolox_soft_objects``
       * - ``hrnetv2``
         - None
         - ``datasets_ground_truth/hrnetv2_hand_keypoints``
@@ -288,7 +277,7 @@ To evaluate a model that you compiled, for example with the :ref:`DRP-AI Model C
 
       python3 drpai.py --run yolox_eval
 
-4. Check ``reports/yolox_eval/evaluation/evaluation_summary.md``. On the bundled dataset, the YOLOX model gives a precision, a recall, and an mAP at 0.50 of 0.80.
+4. Check ``reports/yolox_eval/evaluation/evaluation_summary.md``. On the bundled dataset, the RUHMI 3.0 build of the YOLOX model gives a precision, a recall, and an mAP at 0.50 of 0.40.
 
 To evaluate the model on your own images, create a ground-truth dataset with ``scripts/prepare_ground_truth_dataset.py``, and set ``evaluation.dataset`` to it. See `Ground-Truth Datasets <https://github.com/renesas-rdk/drp-ai-deployment/blob/main/docs/USER_GUIDE.md#ground-truth-datasets>`__ in the User Guide. For all settings and command-line options, see the `User Guide <https://github.com/renesas-rdk/drp-ai-deployment/blob/main/docs/USER_GUIDE.md>`__.
 
@@ -313,12 +302,16 @@ The following table lists common problems:
      - Create the workspace and the virtual environment on the board, as described in `Set Up the RZ/V2H RDK`_.
    * - Exit code ``2``: connection refused or permission denied
      - Check ``host``, ``user``, and the credentials. Check that ``ssh <user>@<host>`` works in a terminal.
-   * - ``ModuleNotFoundError: No module named 'mera'`` in ``board_stderr.log``
-     - Set ``board.venv`` to the absolute path of the virtual environment on the board.
+   * - Exit code ``1``: ``... is a RUHMI 2.x (MERA) model folder``
+     - Compile the model with RUHMI MPU DRP-AI3 v3.0.0.
+   * - Exit code ``3``: ``native runtime build failed``
+     - Read the compiler output in the message. Install ``g++`` on the board, and check that ``/usr/include/linux/drpai.h`` exists.
+   * - Exit code ``3``: ``DRP-AI device /dev/drpai0 not found``
+     - Check the board image and the DRP-AI driver with ``ls -l /dev/drpai0``.
    * - Exit code ``1``: ``dataset target model ... does not match run model ...``
      - Select the dataset that matches ``model``, or correct ``target_model.model_name`` in ``dataset_meta.json``.
    * - Exit code ``3``: the board job fails during model load
-     - Check ``board_stderr.log``. Check that the model folder is complete and that it matches the MERA runtime on the board.
+     - Check the ``DrpAiRuntimeWrapper`` messages in ``board_stderr.log``. Check that the model folder is the complete output of the DRP-AI Translator i8.
    * - Exit code ``1``: ``model_path not found``
      - Correct ``model_path`` of the run. A relative path resolves from the directory of ``settings.json``.
 
@@ -362,6 +355,6 @@ The post-processing code in ``drpai/models/`` targets third-party models that ha
      - `YOLOv8 OBB <https://github.com/ultralytics/ultralytics>`__ object detection with oriented bounding boxes
      - AGPL-3.0
 
-The compiled MediaPipe Hand Landmark example model in ``examples/mediapipe_hand_landmark/`` is distributed under the Apache License 2.0.
+The compiled MediaPipe Hand Landmark example model in ``examples/mediapipe_hand_landmark/`` is distributed under the Apache License 2.0. ``drpai/native/DrpAiRuntimeWrapper.h`` and ``drpai/native/DrpAiRuntimeWrapper.cpp`` are unchanged copies from RUHMI MPU DRP-AI3 v3.0.0, distributed under the Apache License 2.0.
 
 For more information, see `Model Licenses <https://github.com/renesas-rdk/drp-ai-deployment/blob/main/drpai/models/LICENSE.md>`__ in the DRP-AI Deployment repository.
