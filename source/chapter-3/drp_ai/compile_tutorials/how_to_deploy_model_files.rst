@@ -3,27 +3,38 @@
 How to Deploy Model Files
 ^^^^^^^^^^^^^^^^^^^^^^^^^
 
-After you compile your AI model by using the DRP-AI TVM extension package, you can deploy the generated model files to the RZ/V2H RDK.
+This page is a reference for the model files that RUHMI MPU DRP-AI3 generates.
+It explains which files the board needs, how to check whether a model fits in the DRP-AI memory, and where to put the files on the board.
 
-This section provides a step-by-step guide for deploying the model files.
-
-Collect the model files
+Collect the Model Files
 """""""""""""""""""""""
 
-After compiling the model, you will obtain the following files.
+After compiling the model, you obtain the following files in the output directory (the ``-o`` option of the compile script).
 
-There are two kinds of model files: one for the **mera1** model and one for the **mera2** model.
-
-For more information about the differences between mera1 and mera2, see `About Mera <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/docs/About_mera.md>`_.
-
-Example of ``mera1`` model files:
+Example of the model files for ``resnet18``:
 
 .. code-block:: text
 
-   output_directory/
-      ├── deploy.json
-      ├── deploy.params
-      ├── deploy.so
+   resnet18_onnx/
+      ├── addr_map.txt
+      ├── addr_map.yaml
+      ├── aimac_cmd.bin
+      ├── aimac_desc.bin
+      ├── aimac_param_cmd.bin
+      ├── aimac_param_desc.bin
+      ├── data_in_list.txt
+      ├── data_out_list.txt
+      ├── drp_config.mem
+      ├── drp_desc.bin
+      ├── drp_lib_info.txt
+      ├── drp_param.bin
+      ├── drp_param_info.txt
+      ├── drp_param.txt
+      ├── prepost_auto.yaml
+      ├── weight.bin
+      ├── resnet18_onnx_addr_map.txt
+      ├── resnet18_onnx_cycle_estimation.png
+      ├── resnet18_onnx_summary.xlsx
       └── preprocess
          ├── addr_map.txt
          ├── aimac_cmd.bin
@@ -34,138 +45,98 @@ Example of ``mera1`` model files:
          ├── drp_desc.bin
          ├── drp_param.bin
          ├── drp_param_info.txt
+         ├── preprocess.yaml
          └── weight.bin
 
-Example of ``mera2`` model files:
+- The files in the top-level directory are the AI model object files for the DRP-AI.
+- The ``preprocess`` directory contains the DRP-AI pre-processing runtime object files.
+- If the compile script also compiles post-processing, for example, for the ``app_deeplabv3_cam`` sample application, a ``postprocess`` directory is also generated.
 
-.. code-block:: text
+The ``<model>_addr_map.txt``, ``<model>_cycle_estimation.png``, and ``<model>_summary.xlsx`` files are reports of the compilation, such as the memory map and the estimated processing time of each layer.
+They are not required for deployment on the RZ/V2H RDK board, but they are useful for debugging and for checking the model performance.
 
-   output_directory/
-      ├── mera.plan
-      ├── preprocess
-      │  ├── addr_map.txt
-      │  ├── aimac_cmd.bin
-      │  ├── aimac_desc.bin
-      │  ├── aimac_param_cmd.bin
-      │  ├── aimac_param_desc.bin
-      │  ├── drp_config.mem
-      │  ├── drp_desc.bin
-      │  ├── drp_param.bin
-      │  ├── drp_param_info.txt
-      │  └── weight.bin
-      └── sub_0000__CPU_DRP_TVM
-         ├── deploy.json
-         ├── deploy.params
-         └── deploy.so
+The DRP-AI runtime and the DRP-AI pre-processing runtime read only the files in the following table.
+The other files (``addr_map.yaml``, ``drp_lib_info.txt``, ``drp_param.txt``, ``preprocess/preprocess.yaml``, and the reports above) are not read at runtime, and you can leave them out when you deploy the model.
 
-The other files in the output directory, such as ``input_0.bin`` and ``model_subgraphs.json``, are not required for deployment on the RZ/V2H RDK board.
+.. list-table:: Model files read at runtime
+   :header-rows: 1
+   :widths: 25 75
 
-They are using for other purposes, such as debugging or reference for the model structure, and can be ignored for deployment.
+   * - Directory
+     - Files
+   * - Top level
+     - ``addr_map.txt``, ``data_in_list.txt``, ``data_out_list.txt``, ``drp_param_info.txt``, ``prepost_auto.yaml``, ``aimac_cmd.bin``, ``aimac_desc.bin``, ``aimac_param_cmd.bin``, ``aimac_param_desc.bin``, ``drp_config.mem``, ``drp_desc.bin``, ``drp_param.bin``, ``weight.bin``
+   * - ``preprocess``
+     - ``addr_map.txt``, ``drp_param_info.txt``, ``aimac_cmd.bin``, ``aimac_desc.bin``, ``aimac_param_cmd.bin``, ``aimac_param_desc.bin``, ``drp_config.mem``, ``drp_desc.bin``, ``drp_param.bin``, ``weight.bin``
 
-You can safely ignore them or copy them to the board when deploying the model files.
+.. note::
 
-Calculate the memory size used by the model
+   Keep only one ``prepost_*.yaml`` file in the top-level directory.
+   The DRP-AI runtime reads ``prepost_*.yaml`` and, if it finds none, any other ``*.yaml`` file in the directory.
+
+Calculate the Memory Size Used by the Model
 """""""""""""""""""""""""""""""""""""""""""
 
-To enable multiple AI models running simultaneously with the DRP-AI driver, a special file called ``addr_map.txt`` is required, **it is different from the one generated in the output_directory** folder.
+The memory size of a model tells you whether the model fits in the DRP-AI memory area, together with the DRP-AI pre-processing runtime objects.
 
-This ``addr_map.txt`` file is for the model in the inference phase. The purpose is to get the memory size used as multiple models scenario each model shall be allocated a memory block in advance before running.
-
-To obtain the ``addr_map.txt`` file, locate it in the **temp** folder created during the model conversion process.
-
-For example, if you compile the model in the **/drp-ai_tvm/tutorials/** directory, a **temp** folder will be generated automatically.
-
-You can find the ``addr_map.txt`` file in the following path:
-
-``/drp-ai_tvm/tutorials/temp/<date_time>/tvmgen_default_tvmgen_default_mera_drp_main_*/drp_compilation_output/``
-
-There might be several sub-directories representing different inference stages (executed by DRP-AI or CPU) that each contain an ``addr_map.txt`` file.
-
-The correct file to use is the one with the largest memory address allocation, corresponding to the **maximum drp_desc value**, as it represents the final and complete memory size used by the AI Model with DRP-AI driver.
+The ``addr_map.txt`` file in the top-level directory of the model files contains the memory map of the model.
+Each line represents a memory block with its start address and size, relative to the start of the model.
 
 **How to calculate the memory size used by the model?**
 
-- Open the ``addr_map.txt`` file with a text editor.
+- Open the ``addr_map.txt`` file with a text editor. For example, for ``resnet18``:
 
-  This file contains several lines, each representing a memory block with its start address and size. For example:
-
-  .. code-block:: console
+  .. code-block:: text
      :emphasize-lines: 12
 
-     data_in 32ec4c0 dc00
-     data 32fa0c0 41040
-     data_out 333b100 12c00
-     work 334dd00 80
-     weight 334dd80 bd80
-     drp_config 3359b00 87480
-     aimac_param_cmd 33e0f80 140
-     aimac_param_desc 33e10c0 50
-     aimac_cmd 33e1140 1300
-     aimac_desc 33e2440 170
-     drp_param 33e2600 350
-     drp_desc 33e2980 380
+     data_in 0 93000
+     data 93000 b8800
+     data_out 14b800 7d0
+     work 14c000 80
+     weight 14c080 b527c0
+     drp_config c9e880 a9ea8
+     aimac_param_cmd d48740 1140
+     aimac_param_desc d49880 340
+     aimac_cmd d49bc0 6630
+     aimac_desc d50200 390
+     drp_param d50600 130
+     drp_desc d50780 140
 
-- Calculate the total memory size by summing the sizes of all ``drp_desc`` entries:
+- The last block is ``drp_desc``. Its end address is the total memory size used by the model:
 
-  In this example, the description of ``drp_desc`` is: start address ``33e2980`` and size ``380``.
+  ``d50780`` (start address) + ``140`` (size) = ``d508c0`` (hexadecimal), that is, about 13.3 MB.
 
-  Therefore, the total memory size for ``drp_desc`` is: ``33e2980`` (start address) + ``380`` (size) = ``33e2d00``.
+- The total memory size must fit in the DRP-AI memory area that the DRP-AI driver reserves on the board (``area_end`` in the log below).
+  The default RZ/V2H RDK device tree reserves 512 MB (``0x20000000``) at ``0x240000000``.
+  The memory used by the DRP-AI pre-processing runtime objects (``preprocess/addr_map.txt``) must also fit in this area.
+  For example, the 1024 x 1024 YOLOv8l chess pieces model uses about 494 MB and its pre-processing about 56 MB, so it needs a larger area (see :ref:`sample_app_queens_hand`).
 
-- Find the correct ``addr_map.txt`` file that contains the largest ``drp_desc`` value, corresponding to the total memory size used by the AI model with the DRP-AI driver.
+.. note::
 
-- Copy this ``addr_map.txt`` file to the top-level directory of the model configuration folder, which will be used for deployment on the RZ/V2H RDK board.
+   To run several models in one application, load each model at a different start address in the DRP-AI memory area, and align each start address to 16 MB (``0x1000000``).
+   ``rzv_model`` places the models in this way: the memory size of each model, calculated from ``addr_map.txt``, is rounded up to 16 MB.
+   The ``analog_meter_reader`` application of RUHMI MPU DRP-AI3 also runs two models in one process.
 
-Final model configuration for deployment
-""""""""""""""""""""""""""""""""""""""""
+   A second model loaded directly at the end address of the first model (64-byte aligned) fails with ``DRPAI_SET_ADRCONV (object region) failed``.
 
-After you have the model files and the correct ``addr_map.txt`` file, you can construct the final model configuration for deployment on the RZ/V2H RDK board.
+.. note::
 
-The final model configuration should have the following structure:
+   The DRP-AI runtime of RUHMI MPU DRP-AI3 reads ``addr_map.txt`` and calculates the memory size of the model in the same way.
+   It prints the memory region of the model when it loads the model, for example, for ``resnet18``:
 
-Example of ``mera1`` model files:
+   .. code-block:: text
 
-.. code-block:: text
-   :emphasize-lines: 2
+      [INFO ][DrpAiRuntimeWrapper] object region: start=0x240000000 size=0xd508c0 (end=0x240d508c0), area_end=0x260000000
 
-   output_directory/
-      ├── addr_map.txt
-      ├── deploy.json
-      ├── deploy.params
-      ├── deploy.so
-      └── preprocess
-         ├── addr_map.txt
-         ├── aimac_cmd.bin
-         ├── aimac_desc.bin
-         ├── aimac_param_cmd.bin
-         ├── aimac_param_desc.bin
-         ├── drp_config.mem
-         ├── drp_desc.bin
-         ├── drp_param.bin
-         ├── drp_param_info.txt
-         └── weight.bin
+   For more information about the DRP-AI runtime, see `DRP-AI Runtime Wrapper <https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/Release-2026-11-30/docs/Runtime_Wrap.md>`_.
 
-Example of ``mera2`` model files:
+Copy the Model Files to the Board
+"""""""""""""""""""""""""""""""""
 
-.. code-block:: text
-   :emphasize-lines: 2
+Copy the whole output directory to the board, to the path where the application expects it, usually next to the application binary.
+The model directory name is set in the application source code, so do not rename it unless you also change the application.
 
-   output_directory/
-      ├── addr_map.txt
-      ├── mera.plan
-      ├── preprocess
-      │  ├── addr_map.txt
-      │  ├── aimac_cmd.bin
-      │  ├── aimac_desc.bin
-      │  ├── aimac_param_cmd.bin
-      │  ├── aimac_param_desc.bin
-      │  ├── drp_config.mem
-      │  ├── drp_desc.bin
-      │  ├── drp_param.bin
-      │  ├── drp_param_info.txt
-      │  └── weight.bin
-      └── sub_0000__CPU_DRP_TVM
-         ├── deploy.json
-         ├── deploy.params
-         └── deploy.so
+For a complete example with ``tutorial_app``, see Step 5 of :ref:`how_to_compile_sample_model`.
+For the camera sample applications, the RUHMI MPU DRP-AI3 documentation of each application lists the files to copy (see :ref:`build_ruhmi_applications`).
 
-Use this final model configuration to deploy the AI model on the RZ/V2H RDK with the DRP-AI driver.
+To check the accuracy and the performance of the deployed model on the board, see :ref:`Validate and Profile Compiled Models <drp_ai_deployment>`.

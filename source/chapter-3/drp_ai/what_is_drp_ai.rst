@@ -1,3 +1,5 @@
+.. _drp_ai_overview:
+
 Overview and Concepts of DRP-AI
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -9,7 +11,7 @@ The DRP-AI device driver provides an interface for easily handling AI inference 
 
 .. _drp_concepts:
 
-What is Dynamically Reconfigurable Processor (DRP)?
+What Is Dynamically Reconfigurable Processor (DRP)?
 """"""""""""""""""""""""""""""""""""""""""""""""""""
 
 DRP is a hardware IP (Intellectual Property) block that can dynamically change its hardware configuration, including its arithmetic logic circuits.
@@ -27,7 +29,7 @@ The following image shows an example of dynamic reconfiguration:
 
    DRP Dynamic Reconfiguration
 
-What is DRP-AI?
+What Is DRP-AI?
 """""""""""""""
 
 DRP-AI is a specialized version of DRP designed specifically for AI (Artificial Intelligence) processing tasks.
@@ -41,21 +43,21 @@ It combines DRP and AI-MAC (AI Matrix Arithmetic Circuit) to accelerate AI infer
    - **DRP-AI3 White Paper**: `Next Generation Highly Power-Efficient AI Accelerator (DRP AI3) <https://www.renesas.com/en/document/whp/next-generation-highly-power-efficient-ai-accelerator-drp-ai3-10x-faster-embedded-processing?srsltid=AfmBOor4_FWpRHSIG2IQFvCDBKsJY2GUBgCK2YG18EGS2dKGWvRw9YOL>`_
    - **Software Package**: `AI Accelerator: DRP-AI <https://www.renesas.com/en/software-tool/ai-accelerator-drp-ai>`_
 
-DRP-AI Driver Architecture
-""""""""""""""""""""""""""
+DRP-AI Architecture
+"""""""""""""""""""
 
-The DRP-AI Driver architecture includes the following elements:
+The DRP-AI hardware includes the following elements:
 
 - Buffers for reusing input data
 - Switches to avoid zero-data processing
 - A controller to optimize the operation flow through scheduling
 
 .. figure:: ../../images/DRP-AI.png
-   :alt: DRP-AI Driver Architecture
+   :alt: DRP-AI Architecture
    :align: center
    :width: 500px
 
-   DRP-AI Driver Architecture
+   DRP-AI Architecture
 
 DRP-AI Driver Execution Flow
 """"""""""""""""""""""""""""
@@ -67,11 +69,16 @@ DRP-AI Driver Execution Flow
 
    DRP-AI Driver Execution Flow
 
-The DRP-AI Driver handles the following tasks to execute AI inference on the DRP-AI:
+An application runs AI inference on the DRP-AI through the DRP-AI Driver in the following steps:
 
-#. Pre-processing: Prepares input data for DRP-AI processing, including format conversion, image cropping, and normalization.
-#. Inference execution: Manages execution of the AI model on the DRP-AI hardware.
-#. Post-processing: Processes output data from DRP-AI to obtain the final inference results.
+#. Pre-processing: Converts the input image into the model input, for example, format conversion, cropping, resizing, and normalization.
+   This step also runs on the DRP-AI, as the DRP-AI pre-processing runtime.
+#. Inference: Runs the AI model on the DRP-AI.
+#. Post-processing: Converts the model output into the final inference results, for example, bounding boxes.
+
+You do not call the DRP-AI Driver directly.
+The DRP-AI runtime of RUHMI MPU DRP-AI3, which is built into each application, loads the compiled model files and calls the driver.
+The workflow is described in :doc:`drp_ai`.
 
 .. seealso::
 

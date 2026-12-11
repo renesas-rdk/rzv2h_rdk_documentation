@@ -28,7 +28,6 @@ Features
 
   - MediaPipe Hand Landmark model
   - HRNetV2 Hand Landmark model
-  - RTMPose Hand model
 
 - EMA-based landmark smoothing for temporal stability.
 - Integration with Foxglove Studio for visualization.
@@ -68,7 +67,7 @@ Node Parameters
    * - ``landmark_model_type``
      - string
      - "hrnetv2_hand_landmark"
-     - Type of landmark model (``hrnetv2_hand_landmark``, ``rtmpose_hand``, ``mediapipe_hand_landmark``).
+     - Type of landmark model (``hrnetv2_hand_landmark``, ``mediapipe_hand_landmark``). The launch files set ``mediapipe_hand_landmark``.
    * - ``smoothing_enabled``
      - bool
      - true
@@ -138,11 +137,6 @@ Model Performance Comparison
      - Medium
      - Medium
      - Best balance of accuracy and speed.
-   * - ``rtmpose_hand``
-     - Medium-High
-     - Fast
-     - Low
-     - Good for resource-constrained systems.
    * - ``mediapipe_hand_landmark``
      - Medium
      - Fast

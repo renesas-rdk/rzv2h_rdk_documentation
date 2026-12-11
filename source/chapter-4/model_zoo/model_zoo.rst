@@ -12,7 +12,7 @@ Overview
 The RZ/V2H RDK AI model ecosystem is organized into the following layers:
 
 - **Base Framework** (``rzv_model``): Core C++ library providing the ``BaseModel`` class, DRP-AI runtime integration, and shared utilities for model loading, preprocessing, inference, and postprocessing.
-- **Model-Specific Packages**: Each AI model family (YOLOX - ``rzv_yolox``, YOLOv8 - ``rzv_yolov8``, HRNetV2 - ``rzv_hrnetv2``, RTMPose - ``rzv_rtmpose``, MediaPipe - ``rzv_mediapipe``, Gold-YOLO - ``rzv_gold_yolo``) is implemented as a separate package that extends the base framework with task-specific postprocessing logic.
+- **Model-Specific Packages**: Each AI model family (YOLOX - ``rzv_yolox``, YOLOv8 - ``rzv_yolov8``, HRNetV2 - ``rzv_hrnetv2``, MediaPipe - ``rzv_mediapipe``) is implemented as a separate package that extends the base framework with task-specific postprocessing logic.
 - **ROS 2 Application Packages** (``rzv_object_detection``, ``rzv_pose_estimation``): ROS 2 nodes that combine the model packages with camera/image input and visualization output.
 - **ROS 2 Utilities** (``renesas_model_utils_ros2``): Helper functions for integrating AI models into ROS 2 applications, including model configuration loading, message encoding, and diagnostics.
 
@@ -50,9 +50,6 @@ Available Packages
    * - `rzv_yolov8 <https://github.com/renesas-rdk/rzv_yolov8>`_
      - YOLOv8 detection (axis-aligned and oriented bounding boxes) with DFL decoding and multi-threaded postprocessing.
      - AGPLv3
-   * - `rzv_gold_yolo <https://github.com/renesas-rdk/rzv_gold_yolo>`_
-     - Gold-YOLO object detection with axis-aligned bounding boxes.
-     - Apache 2.0
 
 **Pose Estimation Model Packages**
 
@@ -65,9 +62,6 @@ Available Packages
      - License
    * - `rzv_hrnetv2 <https://github.com/renesas-rdk/rzv_hrnetv2>`_
      - HRNetV2-based pose estimation with heatmap decoding for keypoint detection.
-     - Apache 2.0
-   * - `rzv_rtmpose <https://github.com/renesas-rdk/rzv_rtmpose>`_
-     - RTMPose lightweight real-time pose estimation.
      - Apache 2.0
    * - `rzv_mediapipe <https://github.com/renesas-rdk/rzv_mediapipe>`_
      - MediaPipe hand landmark detection with handedness classification.
@@ -86,8 +80,8 @@ You can also refer to the source code of these packages for implementation detai
      - Description
      - License
    * - `rzv_object_detection <https://github.com/renesas-rdk/rzv_object_detection>`_
-     - ROS 2 nodes for camera-based and static image object detection using YOLOX, YOLOv8, and Gold-YOLO models.
-     - Apache 2.0
+     - ROS 2 nodes for camera-based and static image object detection using YOLOX and YOLOv8 models.
+     - AGPLv3
    * - `rzv_pose_estimation <https://github.com/renesas-rdk/rzv_pose_estimation>`_
      - ROS 2 nodes for hand landmark estimation with a two-stage pipeline (detection + landmark).
      - Apache 2.0

@@ -3,20 +3,20 @@
 The rzv_model Package
 ^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-The **rzv_model** package is a C++ library designed to facilitate the deployment of AI models on the RZ/V2H platform using the DRP-AI driver.
+The **rzv_model** package is a C++ library designed to facilitate the deployment of AI models on the RZ/V2H platform using the DRP-AI Driver.
 
 It provides a unified interface for loading, running, and managing various AI models optimized for the RZ/V2H architecture.
 
 Base Framework
 """""""""""""""""""""""
 
-The **rzv_model** package provides a flexible and modular framework for deploying AI models optimized on DRP-AI driver for the RZ/V2H platform.
+The **rzv_model** package provides a flexible and modular framework for deploying AI models optimized on DRP-AI Driver for the RZ/V2H platform.
 It includes the following core features:
 
 - Abstracted model interface with hardware acceleration support.
-- Common pre-processing and post-processing utilities for image-based inference.
+- Common preprocessing and postprocessing utilities for image-based inference.
 - DRP-AI runtime integration for efficient inference execution.
-- Support multiple AI model running at the same time with DRP-AI driver.
+- Support for running multiple AI models simultaneously with the DRP-AI Driver.
 - Support for both YUV422 and RGB image formats.
 
 Package Structure
@@ -31,16 +31,17 @@ The **rzv_model** package is organized into the following structure:
       ├── include
       │   └── rzv_model
       │       ├── base_model.hpp
-      │       ├── model_specific.hpp
+      │       ├── drp_scheduler.hpp
       │       └── utils.hpp
       ├── package.xml
       ├── README.md
       └── src
           ├── base_model.cpp
-          ├── model_specific.cpp
+          ├── drp_scheduler.cpp
           ├── platform
-          │   ├── MeraDrpRuntimeWrapper.cpp
-          │   ├── MeraDrpRuntimeWrapper.h
+          │   ├── DrpAiRuntimeWrapper.cpp
+          │   ├── DrpAiRuntimeWrapper.h
+          │   ├── Fp16Utils.h
           │   ├── PreRuntime.h
           │   └── PreRuntimeV2H.cpp
           └── utils.cpp
@@ -55,39 +56,47 @@ Architecture
 The **rzv_model** package follows a **modular architecture** designed for extensibility, maintainability, and efficient deployment on DRP-AI.
 
 - **Base Model:**
-  Provides the ``BaseModel`` class, which implements shared functionalities such as model loading, pre-processing, inference execution, and result handling.
+  Provides the ``BaseModel`` class, which implements shared functionalities such as model loading, preprocessing, inference execution, and result handling.
 
 - **Model-Specific Implementations:**
-  Each AI model (e.g., YOLOX, YOLOv8, HRNet, RTMPose) inherits from the base class and extends it with task-specific logic such as detection parsing or key point extraction.
+  Each AI model (e.g., YOLOX, YOLOv8, HRNetV2, MediaPipe) inherits from the base class and extends it with task-specific logic such as detection parsing or keypoint extraction.
 
 - **Utility Modules:**
-  Contain helper functions for image pre-processing, tensor conversion, normalization, and post-processing visualization.
+  Contain helper functions for image preprocessing, tensor conversion, normalization, and postprocessing visualization.
 
-This modular design enables developers to easily integrate new AI models and customize pre-processing or inference pipelines for various use cases on the RZ/V2H platform.
+This modular design enables developers to easily integrate new AI models and customize preprocessing or inference pipelines for various use cases on the RZ/V2H platform.
 
 .. _how_to_use_rzv_model_package:
 
 How to Use the rzv_model Package
 """"""""""""""""""""""""""""""""""
 
-To use the **rzv_model** package, you need to prepare the model configuration files, including the compiled model files from the DRP-AI TVM conversion process.
+To use the **rzv_model** package, you need to prepare the model files compiled with RUHMI MPU DRP-AI3 (see :ref:`how_to_compile_your_own_model`).
 
-Please follow the steps below to set up and use the **rzv_model** package effectively.
+Follow the steps below to set up and use the **rzv_model** package effectively.
 
 Input Requirements Files
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-After completing the :ref:`Exchange AI model <exchange_ai_model>` step, the output should contain the compiled model files including:
-
-Example of ``mera1`` model files:
+The **rzv_model** package loads the model files of RUHMI MPU DRP-AI3 with the DRP-AI runtime of RUHMI MPU DRP-AI3 (``DrpAiRuntimeWrapper``).
+It needs only the files that the DRP-AI runtime reads (see :ref:`how_to_deploy_model_files`):
 
 .. code-block:: text
 
    output_directory/
       ├── addr_map.txt
-      ├── deploy.json
-      ├── deploy.params
-      ├── deploy.so
+      ├── aimac_cmd.bin
+      ├── aimac_desc.bin
+      ├── aimac_param_cmd.bin
+      ├── aimac_param_desc.bin
+      ├── data_in_list.txt
+      ├── data_out_list.txt
+      ├── drp_config.mem
+      ├── drp_desc.bin
+      ├── drp_param.bin
+      ├── drp_param_info.txt
+      ├── prepost_auto.yaml
+      ├── weight.bin
       └── preprocess
          ├── addr_map.txt
          ├── aimac_cmd.bin
@@ -100,49 +109,32 @@ Example of ``mera1`` model files:
          ├── drp_param_info.txt
          └── weight.bin
 
-Example of ``mera2`` model files:
+- ``data_in_list.txt`` gives the input shape of the model, and ``prepost_auto.yaml`` gives the names and shapes of the outputs.
+  **rzv_model** returns the outputs in the order of the ONNX model outputs.
+- If the ``preprocess`` directory is missing, **rzv_model** uses the software pre-processing of the model class on the CPU instead.
+- **rzv_model** converts the input to FP16 when the model input is FP16, and converts FP16 outputs to FP32.
 
-.. code-block:: text
-
-   output_directory/
-      ├── addr_map.txt
-      ├── mera.plan
-      ├── preprocess
-      │  ├── addr_map.txt
-      │  ├── aimac_cmd.bin
-      │  ├── aimac_desc.bin
-      │  ├── aimac_param_cmd.bin
-      │  ├── aimac_param_desc.bin
-      │  ├── drp_config.mem
-      │  ├── drp_desc.bin
-      │  ├── drp_param.bin
-      │  ├── drp_param_info.txt
-      │  └── weight.bin
-      └── sub_0000__CPU_DRP_TVM
-         ├── deploy.json
-         ├── deploy.params
-         └── deploy.so
-
-Note that, the top-level ``addr_map.txt`` file is required for multiple models running with DRP-AI driver.
+**rzv_model** reads ``addr_map.txt`` to place each model and its pre-processing in the DRP-AI memory area, with each start address aligned to 16 MB.
+All models of one application, together with their pre-processing, must fit in this area (512 MB with the default device tree).
 
 This ``output_directory`` folder will be placed under the **config/models** directory of the application package that uses the model
 (e.g., ``rzv_object_detection/config/models/``, ``rzv_pose_estimation/config/models/``),
 and the path to the model will be specified in the application configuration.
 
-Post-processing Configuration
+Postprocessing Configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Each model may have different post-processing requirements based on its specific task (e.g., object detection, pose estimation).
+Each model may have different postprocessing requirements based on its specific task (e.g., object detection, pose estimation).
 
-To customize the post-processing behavior, you can modify the corresponding model-specific implementation files located in the **src/** directory of the **rzv_ai_model_name** (rzv_yolov8,etc.) package.
+To customize the postprocessing behavior, you can modify the corresponding model-specific implementation files located in the **src/** directory of the **rzv_ai_model_name** (rzv_yolov8,etc.) package.
 
-The details of post-processing configuration are not covered in this section. Please refer to the example in the each package (rzv_yolox, etc.) for a clearer understanding.
+The details of postprocessing configuration are not covered in this section. Refer to the examples in each package (e.g., ``rzv_yolox``) for a clearer understanding.
 
 .. hint::
 
-    There are some sample applications from Renesas, which have the custom post-processing for the specific models.
+    There are some sample applications from Renesas, which have the custom postprocessing for the specific models.
 
-    You can refer to these applications for reference on implementing the AI model post-processing logic:
+    You can refer to these applications for reference on implementing the AI model postprocessing logic:
 
     - `RZ/V AI Applications Repository <https://github.com/renesas-rz/rzv_ai_sdk/tree/main>`_.
 
@@ -311,7 +303,7 @@ Create a model class that inherits from ``BaseModel`` and override the required 
 Step 4: Prepare DRP-AI Model Files
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Convert your trained model to the DRP-AI compatible format and place the compiled files under the ``config/models`` directory of **your application package**:
+Compile your trained model with RUHMI MPU DRP-AI3 and place the compiled files under the ``config/models`` directory of **your application package**:
 
 .. code-block:: console
 
@@ -320,20 +312,16 @@ Convert your trained model to the DRP-AI compatible format and place the compile
           └── models
               └── my_model_name/
                   |-- addr_map.txt
-                  |-- deploy.json
-                  |-- deploy.params
-                  |-- deploy.so
+                  |-- aimac_cmd.bin
+                  |-- ...
+                  |-- prepost_auto.yaml
+                  |-- weight.bin
                   └── preprocess/
                       |-- addr_map.txt
-                      |-- aimac_cmd.bin
-                      |-- aimac_desc.bin
-                      |-- aimac_param_cmd.bin
-                      |-- aimac_param_desc.bin
-                      |-- drp_config.mem
-                      |-- drp_desc.bin
-                      |-- drp_param.bin
-                      |-- drp_param_info.txt
+                      |-- ...
                       └── weight.bin
+
+Copy only the files listed in `Input Requirements Files`_; the other files that the compiler generates are not needed at runtime.
 
 If you don't use ROS 2 or don't have an application package, you can create a separate folder for your model files and specify the path when loading the model in your code.
 
@@ -426,8 +414,8 @@ Then load the model configuration in your ROS 2 node:
 
 .. code-block:: cpp
 
-    auto model_config = rzv_model::UtilsROS::load_model_info(
-        "rzv_my_app",          // ROS 2 package name contains the model files
+    auto model_config = renesas_model_utils::load_v2h_model_config(
+        "rzv_my_app",          // Name of the ROS 2 package that contains the model files
         "my_model_name",       // Model type key in YAML
         model_path_param,      // Optional: path override
         class_names_param      // Optional: class name override

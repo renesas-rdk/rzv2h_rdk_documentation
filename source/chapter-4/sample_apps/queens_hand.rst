@@ -4,7 +4,7 @@ Queen's Hand Chess Robot
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 The `renesas_demo_queens_hand <https://github.com/renesas-rdk/renesas_demo_queens_hand>`_ package is the top-level launch, node, and configuration package
-for the Queen's Hand chess-playing robot: an Agilex Piper arm fitted with a dexterous hand
+for the Queen's Hand chess-playing robot: an AgileX Piper arm fitted with a dexterous hand
 physically plays chess against a human, driven by a BehaviorTree.CPP mission with Stockfish as the
 game brain.
 
@@ -17,7 +17,7 @@ exchange the board position as FEN throughout.
    ``rzv_chess_pieces_detection`` requires 1 GB of reserved memory for the DRP-AI IP, but the
    default RZ/V2H RDK device tree reserves only 512 MB.
 
-   In the ``rzv2h-rdk-ver1.dts`` file, increase the size of the ``drp_reserved`` node from
+   In the ``rzv2h-rdk-ver1.dts`` or ``rzv2h-rdk-ver101.dts`` file, increase the size of the ``drp_reserved`` node from
    ``0x20000000`` to ``0x40000000``, and then
    :ref:`rebuild the device tree blob <modify_dts>`:
 
@@ -112,7 +112,7 @@ The demo uses the following hardware:
 
    * - Item
      - Purpose
-   * - Agilex Piper 6-DOF arm
+   * - AgileX Piper 6-DOF arm
      - Moves the pieces. Connects through a USB-to-CAN adapter.
    * - Dexterous hand
      - Grips the pieces. The Ruiyan RH2 is recommended for this demo; the Inspire RH56E2 also
@@ -525,7 +525,7 @@ stack up in this order, each in its own terminal.
 
    This starts the RealSense camera, the chess-piece detector with ``convert_to_fen: true``, a
    confidence threshold of 0.7 and an IoU threshold of 0.45, the board renderer, the Foxglove
-   bridge, and the overlay nodes. The launch sets ``TVM_NUM_THREADS=3`` for DRP-AI inference.
+   bridge, and the overlay nodes.
 
    The detector reads the square centers from ``/tmp/board_square_points.yaml``, produced by
    :ref:`the camera-to-board calibration <queens_hand_camera_calibration>`. Until a valid
@@ -545,7 +545,7 @@ stack up in this order, each in its own terminal.
         - ``white``
         - Which side the robot plays. Sets the board renderer's orientation.
       * - ``model_type``
-        - ``yolov8x_chess_pieces``
+        - ``yolov8l_chess_pieces``
         - Detection model folder used by ``rzv_chess_pieces_detection``.
 
    .. note::

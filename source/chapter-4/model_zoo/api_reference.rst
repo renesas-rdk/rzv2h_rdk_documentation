@@ -21,7 +21,7 @@ ModelInput
      cv::Rect roi;            // Region of interest within the image
    };
 
-ModelResult (base class)
+ModelResult (Base Class)
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
 All result types inherit from this. Contains timing information from each inference stage.
@@ -39,7 +39,7 @@ All result types inherit from this. Contains timing information from each infere
 KeyPoint / KeyPointResult
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Used by pose estimation models (HRNetV2, RTMPose, MediaPipe).
+Used by pose estimation models (HRNetV2, MediaPipe).
 
 .. code-block:: cpp
 
@@ -218,7 +218,7 @@ Header: ``rzv_yolox/yolox_model.hpp`` | Inherits: ``BaseModel``
    auto result = model->run<rzv_model::YOLOXDetectionResult>(input);
 
 **Model preparation:** `YOLOX <https://github.com/Megvii-BaseDetection/YOLOX>`_ |
-`YOLOX - Convert for V2H <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/docs/model_list/how_to_convert/How_to_convert_yolox_onnx_models_V2H.md>`_
+`YOLOX - Convert for V2H <https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/Release-2026-11-30/docs/model_list/how_to_convert/How_to_convert_yolox_onnx_models.md>`_
 
 rzv_yolov8 -- YOLOv8DetectModel
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -283,7 +283,7 @@ Header: ``rzv_yolov8/yolov8_detect_model.hpp`` | Inherits: ``YOLOv8Base`` -> ``B
    auto result = model->run<rzv_model::YOLOv8DetectionResult>(input);
 
 **Model preparation:** `Ultralytics YOLO <https://docs.ultralytics.com/>`_ |
-`YOLOv8 - Convert for V2H <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/v2.7.0/docs/model_list/how_to_convert/How_to_convert_yolov8_onnx_models_V2H.md>`_
+`YOLOv8 - Convert for V2H <https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/Release-2026-11-30/docs/model_list/how_to_convert/How_to_convert_yolov8_onnx_models.md>`_
 
 rzv_yolov8 -- YOLOv8OBBModel
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -324,43 +324,6 @@ For oriented bounding box detection (e.g., aerial/satellite imagery).
 
    auto result = model->run<rzv_model::YOLOv8OBBDetectionResult>(input);
 
-rzv_gold_yolo -- GoldYoloModel
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Header: ``rzv_gold_yolo/gold_yolo_model.hpp`` | Inherits: ``BaseModel``
-
-**Result type:**
-
-.. code-block:: cpp
-
-   struct GOLDYOLODetection
-   {
-     cv::Rect bbox;
-     int class_id;
-     float confidence;
-     bool is_valid = false;
-     std::string class_name;
-   };
-
-   struct GOLDYOLODetectionResult : public ModelResult
-   {
-     std::vector<GOLDYOLODetection> detections;
-   };
-
-**Configuration methods:** Same as ``YoloxModel`` (``set_class_names``, ``set_confidence_threshold``, ``set_iou_threshold``).
-
-**Quick example:**
-
-.. code-block:: cpp
-
-   auto model = std::make_unique<rzv_model::GoldYoloModel>();
-   model->set_class_names({"hand"});
-   model->set_confidence_threshold(0.5f);
-   model->set_iou_threshold(0.4f);
-   model->load("path/to/gold_yolo_model");
-
-   auto result = model->run<rzv_model::GOLDYOLODetectionResult>(input);
-
 Pose Estimation Models
 """"""""""""""""""""""
 
@@ -387,25 +350,7 @@ Returns ``KeyPointResult``. No additional configuration methods beyond ``BaseMod
    }
 
 **Model preparation:** `MMPose <https://github.com/open-mmlab/mmpose>`_ |
-`Convert for V2H <https://github.com/renesas-rz/rzv_drp-ai_tvm/blob/main/docs/model_list/how_to_convert/How_to_convert_mmpose_models_V2H.md>`_
-
-rzv_rtmpose -- RTMPoseModel
-~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Header: ``rzv_rtmpose/rtmpose_model.hpp`` | Inherits: ``BaseModel``
-
-Returns ``KeyPointResult``. No additional configuration methods beyond ``BaseModel``.
-
-**Quick example:**
-
-.. code-block:: cpp
-
-   auto model = std::make_unique<rzv_model::RTMPoseModel>();
-   model->load("path/to/rtmpose_model");
-
-   auto result = model->run<rzv_model::KeyPointResult>(input);
-
-**Model preparation:** Same as HRNetV2 (MMPose).
+`Convert for V2H <https://github.com/renesas/ruhmi-mpu-drp-ai3/blob/Release-2026-11-30/docs/model_list/how_to_convert/How_to_convert_mmpose_models.md>`_
 
 rzv_mediapipe -- MediaPipeHandLandmarkModel
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -555,7 +500,7 @@ UtilsROS
    auto status = UtilsROS::encode_inference_timing_diagnostic(
      "yolo_node", pre_ms, infer_ms, post_ms);
 
-Detection layout in a PoseArray
+Detection Layout in a PoseArray
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Each detection occupies a fixed block of **8 poses**:

@@ -2,11 +2,13 @@
 # 2. Useful command: sort spelling_wordlist.txt -o spelling_wordlist.txt
 # 3. Skip those words when checking the spelling
 adaptiveThreshold
+Affero
 agilex
 AgileX
 allocator
 argmax
 Balena
+balenaEtcher
 bashrc
 bbappend
 bitrate
@@ -24,6 +26,7 @@ centroid
 centroids
 cfg
 Changelog
+checksums
 chroot
 cmake
 CMake
@@ -67,6 +70,7 @@ esdk
 eSDK
 Etcher
 executables
+Fi
 filesystem
 fip
 Forsyth
@@ -99,6 +103,7 @@ linux
 lxde
 macOS
 Makefile
+mAP
 matchTemplate
 Mbps
 MCPU
@@ -115,11 +120,13 @@ msgs
 mujoco
 Mujoco
 namespace
+nano
 Nano
 natively
 netplan
 Netplan
 Netron
+OpenAMP
 opset
 OSTM
 parallelize
@@ -137,10 +144,14 @@ Preconfigured
 preprocess
 preprocessed
 preprocessing
+preprocessor
+px
 pyrDown
 pyrUp
 QoS
+quantizer
 Quantizer
+quantizes
 quaternion
 Ralink
 RCPU
@@ -149,6 +160,7 @@ RDK
 realsense
 recalibrated
 Reconfigurable
+remoteproc
 Remoteproc
 renderer
 renesas
@@ -182,15 +194,20 @@ srec
 Stockfish
 Styhead
 subcommands
+subdirectory
 subtrees
 sudo
+symlinked
 sysroot
 teleoperation
 Teleoperation
+Tera
 tf
+th
 toolchain
 toolchains
 TP
+traceback
 ttySC
 txt
 ubuntu
@@ -211,9 +228,13 @@ urdf
 uROS
 utils
 Ventura
+ver
+vermagic
+virtio
 voc
 wayland
 weston
+Wi
 wic
 Wi-Fi
 wrapAffine
@@ -229,3 +250,4 @@ yolo
 YOLO
 yolov
 yolox
+passwordless
