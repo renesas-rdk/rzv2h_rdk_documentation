@@ -63,3 +63,4 @@ To make a model faster, you can optionally prune it before compiling it with the
    compile_tutorials/how_to_deploy_model_files
    compile_tutorials/build_ruhmi_applications
    model_compilation_tutorials/model_compilation_tutorials
+   model_validation/drp_ai_deployment

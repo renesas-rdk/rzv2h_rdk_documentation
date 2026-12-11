@@ -138,3 +138,5 @@ The model directory name is set in the application source code, so do not rename
 
 For a complete example with ``tutorial_app``, see Step 5 of :ref:`how_to_compile_sample_model`.
 For the camera sample applications, the RUHMI MPU DRP-AI3 documentation of each application lists the files to copy (see :ref:`build_ruhmi_applications`).
+
+To check the accuracy and the performance of the deployed model on the board, see :ref:`Validate and Profile Compiled Models <drp_ai_deployment>`.
