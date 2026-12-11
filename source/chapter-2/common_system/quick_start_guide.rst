@@ -13,8 +13,8 @@ The same script checks the build and installs it on a running board over SSH.
    * - Component
      - Content
    * - Linux kernel
-     - Linux kernel ``6.18.20-rzv2h-rdk``: ``Image``, device trees (DTBs), device tree overlays (DTBOs), and in-tree modules from `linux-rz <https://github.com/renesas-rdk/linux-rz>`_.
-       Optionally, the PREEMPT_RT kernel ``6.18.20-rzv2h-rdk-rt``.
+     - Linux kernel ``|kernel_release|``: ``Image``, device trees (DTBs), device tree overlays (DTBOs), and in-tree modules from `linux-rz <https://github.com/renesas-rdk/linux-rz>`_.
+       Optionally, the PREEMPT_RT kernel ``|kernel_release_rt|``.
    * - Out-of-tree modules
      - ``mmngr``, ``mmngrbuf``, ``vspm``, ``vspm_if``, ``mali_kbase`` (Mali-G31 GPU driver), and ``uvcs_drv`` (video codec driver).
    * - IPL
@@ -109,7 +109,7 @@ On the first start, select the board **rzv2h-rdk**.
    │ Kernel type:  standard                                                │
    │ IPL_BOARDS:   ver101                                                  │
    │ IPL_MODE:     remoteproc                                              │
-   │ Built:        6.18.20-rzv2h-rdk                                       │
+   │ Built:        |kernel_release|                                       │
    │ Output:       workspace/rzv2h-rdk/deploy                              │
    │ ┌───────────────────────────────────────────────────────────────────┐ │
    │ │R  Run again                     all, starts at once               │ │
@@ -256,7 +256,7 @@ After the reboot, every check line starts with ``ok``:
 .. code-block:: text
 
    board back after ~20s
-     ok    running 6.18.20-rzv2h-rdk
+     ok    running |kernel_release|
      ok    it is the installed build (...)
 
 If the kernel of the board is a Debian package, ``install`` puts the package on hold with ``apt-mark hold``, so that ``apt upgrade`` does not replace your kernel.
@@ -343,7 +343,7 @@ To build the PREEMPT_RT kernel, add ``--variant preempt-rt``.
    ./build.sh rzv2h-rdk verify
    SSHPASS=<password> ./build.sh rzv2h-rdk install <user>@<board-ip> --reboot
 
-The PREEMPT_RT kernel has its own release, ``6.18.20-rzv2h-rdk-rt``, so its module tree sits next to the standard one on the board.
+The PREEMPT_RT kernel has its own release, ``|kernel_release_rt|``, so its module tree sits next to the standard one on the board.
 ``/boot/Image`` is one file, so the board boots the variant that you installed last.
 
 .. tip::

@@ -3,7 +3,11 @@
 # For the full list of built-in configuration values, see the documentation:
 # https://www.sphinx-doc.org/en/master/usage/configuration.html
 import os
+import sys
 from typing import Any
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import doc_variables  # noqa: E402
 
 try:
     from sphinx_polyversion.api import load as polyversion_load
@@ -106,3 +110,21 @@ copybutton_prompt_text = r'^(?:[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+:[^$]*\$ |\$ )'
 copybutton_prompt_is_regexp = True
 copybutton_only_copy_prompt_lines = False
 copybutton_remove_prompts = True
+
+
+# -- Version variables -------------------------------------------------------
+# Expand |name| tokens from doc_variables.py before each page is parsed, so
+# they also work inside code blocks, literals and URLs.  scripts/convert.py
+# applies the same expansion for the PDF build.
+
+def _expand_doc_variables(app, docname, source):
+    source[0] = doc_variables.expand(source[0])
+
+
+def _expand_included_doc_variables(app, relative_path, parent_docname, content):
+    content[0] = doc_variables.expand(content[0])
+
+
+def setup(app):
+    app.connect('source-read', _expand_doc_variables)
+    app.connect('include-read', _expand_included_doc_variables)

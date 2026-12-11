@@ -58,7 +58,7 @@ Note for Integration
 
 The peripherals which are NOT enabled enter Module Standby Mode after the Linux kernel is booted up. That means the peripherals used on the CM33 side might stop working at that time.
 
-To avoid such a situation, Multi-OS Package incorporates the commit for the: `drivers/clk/renesas/r9a09g057-cpg.c <https://github.com/renesas-rdk/linux-rz/blob/ubuntu/rz-v2h-rdk-v6.18.20/drivers/clk/renesas/r9a09g057-cpg.c>`_.
+To avoid such a situation, Multi-OS Package incorporates the commit for the: `drivers/clk/renesas/r9a09g057-cpg.c <https://github.com/renesas-rdk/linux-rz/blob/|kernel_branch|/drivers/clk/renesas/r9a09g057-cpg.c>`_.
 
 This commit prevents GTM used in RPMsg demo program from entering Module Standby Mode. If you have any other peripherals which you would like to stop entering Module Standby implicitly, update the patch as shown below:
 

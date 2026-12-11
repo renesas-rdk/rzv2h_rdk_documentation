@@ -3,8 +3,12 @@ import os
 import re
 import fnmatch
 import subprocess
+import sys
 
 from pypdf import PdfWriter
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "source"))
+from doc_variables import expand as expand_doc_variables  # noqa: E402
 
 # ============================================================
 # Ordered List Continuation Fix
@@ -461,6 +465,7 @@ def dump_rst_files(base_folder, output_file="combined.rst", skip_patterns=None):
         if not should_skip(root_index, skip_patterns):
             with open(root_index, "r", encoding="utf-8") as f:
                 content = f.read()
+                content = expand_doc_variables(content)
                 content = remove_toctree_directives(content)
                 content = remove_directive_blocks(content, "tip")
                 outfile.write(content + "\n\n")
@@ -479,6 +484,7 @@ def dump_rst_files(base_folder, output_file="combined.rst", skip_patterns=None):
 
             with open(rst_path, "r", encoding="utf-8") as f:
                 content = f.read()
+                content = expand_doc_variables(content)
                 content = remove_toctree_directives(content)
                 outfile.write(content + "\n\n")
 

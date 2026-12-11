@@ -19,10 +19,10 @@ To switch between the kernels, install the package that you want and reboot the 
      - ``uname -r``
    * - Standard
      - ``linux-image-rzv2h-rdk``
-     - ``6.18.20-rzv2h-rdk``
+     - ``|kernel_release|``
    * - Real-time (PREEMPT_RT)
      - ``linux-image-rzv2h-rdk-rt``
-     - ``6.18.20-rzv2h-rdk-rt``
+     - ``|kernel_release_rt|``
 
 Switching to the Real-Time Kernel
 """""""""""""""""""""""""""""""""
@@ -52,7 +52,7 @@ Switching to the Real-Time Kernel
 
    .. code-block:: text
 
-      6.18.20-rzv2h-rdk-rt
+      |kernel_release_rt|
 
 Switching Back to the Standard Kernel
 """""""""""""""""""""""""""""""""""""
@@ -81,7 +81,7 @@ Switching Back to the Standard Kernel
 
    .. code-block:: text
 
-      6.18.20-rzv2h-rdk
+      |kernel_release|
 
 .. note::
 
