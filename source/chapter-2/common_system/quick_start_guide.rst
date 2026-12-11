@@ -112,12 +112,12 @@ On the first start, select the board **rzv2h-rdk**.
    │ Built:        |kernel_release|                                       │
    │ Output:       workspace/rzv2h-rdk/deploy                              │
    │ ┌───────────────────────────────────────────────────────────────────┐ │
-   │ │R  Run again                     all, starts at once               │ │
-   │ │1  Build everything              start here                        │ │
+   │ │R  Run again                     build the kernel, starts at once  │ │
+   │ │1  Build the kernel              Image, DTBs, modules, to install  │ │
    │ │2  Put the build on a board      over the network                  │ │
-   │ │3  Check the build               without a board                   │ │
-   │ │4  Rebuild one part only         kernel, modules, ...              │ │
-   │ │5  Change kernel options         menuconfig                        │ │
+   │ │3  Build the IPL                 boot loader, flashed separately   │ │
+   │ │4  Change kernel options         menuconfig                        │ │
+   │ │5  Reset ...                     discard config or source changes  │ │
    │ │6  Delete the build output       sources are kept                  │ │
    │ │-  --------------------------------------------------------------- │ │
    │ │S  Settings                      board, kernel type, options       │ │
@@ -136,16 +136,23 @@ Each menu entry runs a ``build.sh`` command:
 
    * - Menu entry
      - What it does
-   * - **1 Build everything**
-     - Builds the kernel and the modules, and collects them in the deploy tree (``./build.sh rzv2h-rdk``).
+   * - **1 Build the kernel**
+     - Builds the kernel ``Image``, the device trees and overlays, the in-tree modules, and the out-of-tree modules, and collects them in the deploy tree (``./build.sh rzv2h-rdk``).
+       Before it runs, it lists each step and what the step builds.
+       When it ends, it checks the deploy tree (``./build.sh rzv2h-rdk verify``) and shows the result.
    * - **2 Put the build on a board**
      - Asks for ``<user>@<board-ip>`` and the password, checks the login and ``sudo``, and then installs the build (``./build.sh rzv2h-rdk install``).
-   * - **3 Check the build**
-     - Checks the deploy tree without a board (``./build.sh rzv2h-rdk verify``).
-   * - **4 Rebuild one part only**
-     - Rebuilds one target, for example, ``kernel``, ``modules``, or ``ipl``.
-   * - **5 Change kernel options**
+       It checks the deploy tree first, and copies nothing if the check fails.
+   * - **3 Build the IPL**
+     - Builds BL2 and FIP for ``IPL_BOARDS`` and ``IPL_MODE`` (``./build.sh rzv2h-rdk ipl``).
+       It does not write the IPL to the board. See :ref:`build_ipl`.
+   * - **4 Change kernel options**
      - Opens ``menuconfig``, and then offers to build with the new options.
+   * - **5 Reset ...**
+     - Discards your changes, after a confirmation:
+       ``kernel defconfig`` restores the default kernel configuration,
+       ``kernel reset-src`` and ``modules reset-src`` discard your changes to the sources,
+       and ``ipl force`` discards your changes to the IPL sources and then builds the IPL.
    * - **6 Delete the build output**
      - Removes the build output and keeps the sources (``./build.sh rzv2h-rdk clean``).
    * - **S Settings**
@@ -159,6 +166,9 @@ Each menu entry runs a ``build.sh`` command:
 - During a build, the menu shows each step with its state and duration, and the last line of the log.
   Press **Esc** or click to cancel.
   The full logs are in ``workspace/rzv2h-rdk/logs/``.
+- The menu builds the kernel, the device trees, and the modules together, because ``install`` copies only a complete deploy tree.
+  After a change, for example, to a device tree, only what changed is built again.
+  To build one target alone, use the command line, for example, ``./build.sh rzv2h-rdk kernel``.
 - The menu remembers the board, the kernel type, the options, and the board address for the next start.
   It saves the password only if you allow it.
 
@@ -218,7 +228,8 @@ To build the IPL, see :ref:`build_ipl`.
 
 .. tip::
 
-   In the menu, select **1 Build everything**, and then **3 Check the build**.
+   In the menu, select **1 Build the kernel**.
+   It also checks the result.
    See `Interactive Menu (GUI Mode)`_.
 
 Install the Build on the Board
@@ -431,7 +442,7 @@ Set them in the environment, or under **Settings** in the menu:
      - xSPI only
      - Remove it, or comment it out with ``#``.
 
-Build the IPL:
+Build the IPL, or select **3 Build the IPL** in the menu:
 
 .. code-block:: bash
 
